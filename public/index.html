@@ -61,39 +61,30 @@
       </div>
 
       <section class="suggestion-card" aria-labelledby="suggestionTitle">
-        <div class="suggestion-heading">
-          <div class="suggestion-icon">✦</div>
-          <div>
-            <span class="eyebrow">MAKE IT BETTER</span>
-            <h2 id="suggestionTitle">پیشنهادات و بازخورد شما</h2>
-            <p>چه قابلیتی دوست داری به Voice Game اضافه بشه؟ نظرت رو برامون بنویس.</p>
-          </div>
+        <div class="suggestion-heading"><div class="suggestion-icon">💬</div><div>
+          <span class="eyebrow">COMMUNITY CHAT</span><h2 id="suggestionTitle">گفت‌وگوی کاربران</h2>
+          <p>پیام‌ها برای همه نمایش داده می‌شوند؛ با راه‌اندازی مجدد سرور، تاریخچه پاک می‌شود.</p>
+        </div></div>
+        <div class="suggestion-chat-area">
+          <div id="suggestionMessages" class="suggestion-list suggestion-chat-messages" aria-live="polite"><p class="suggestion-status">در حال دریافت پیام‌ها...</p></div>
+          <form id="suggestionForm" class="suggestion-form">
+            <input id="suggestionName" maxlength="24" placeholder="نام نمایشی (اختیاری)" autocomplete="nickname">
+            <textarea id="suggestionInput" maxlength="500" rows="2" placeholder="پیامت رو بنویس..." required></textarea>
+            <input id="suggestionWebsite" class="suggestion-honeypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="suggestion-form-footer"><small>حداکثر ۵۰۰ نویسه</small><button type="submit" class="secondary suggestion-submit">ارسال پیام <span>←</span></button></div>
+            <p id="suggestionStatus" class="suggestion-status" role="status" aria-live="polite"></p>
+          </form>
         </div>
-        <form id="suggestionForm" class="suggestion-form">
-          <textarea id="suggestionInput" maxlength="600" rows="3" placeholder="مثلاً امکان انتخاب تصویر برای پروفایل..." required></textarea>
-          <input id="suggestionWebsite" class="suggestion-honeypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <div class="suggestion-form-footer">
-            <small>حداکثر ۶۰۰ نویسه</small>
-            <button type="submit" class="secondary suggestion-submit">ارسال پیشنهاد <span>←</span></button>
-          </div>
-          <p id="suggestionStatus" class="suggestion-status" role="status" aria-live="polite"></p>
-        </form>
       </section>
-
       <section class="suggestion-admin-wrap">
-        <button id="suggestionAdminToggle" class="admin-toggle" type="button">🔐 مدیریت پیشنهادها</button>
+        <button id="suggestionAdminToggle" class="admin-toggle" type="button">🔐 مدیریت بخش پیشنهادات و چت</button>
         <div id="suggestionAdmin" class="suggestion-admin hidden">
-          <h3>مدیریت پیشنهادهای کاربران</h3>
-          <p>برای مشاهده و حذف پیشنهادها، کد مدیریت را وارد کن.</p>
-          <div class="admin-login-row">
-            <input id="suggestionAdminCode" type="password" maxlength="100" placeholder="کد مدیریت" autocomplete="off">
-            <button id="loadSuggestionsBtn" class="secondary" type="button">نمایش پیشنهادها</button>
-          </div>
-          <p id="suggestionAdminStatus" class="suggestion-status" role="status"></p>
-          <div id="suggestionList" class="suggestion-list"></div>
+          <h3>مدیریت چت و پیشنهادات</h3><p>برای حذف پیام‌ها یا باز و بسته کردن ارسال پیام، کد مدیریت را وارد کن.</p>
+          <div class="admin-login-row"><input id="suggestionAdminCode" type="password" maxlength="100" placeholder="کد مدیریت" autocomplete="off"><button id="loadSuggestionsBtn" class="secondary" type="button">ورود به مدیریت</button></div>
+          <div id="suggestionAdminControls" class="hidden"><button id="toggleSuggestionsBtn" class="secondary" type="button">بستن ارسال پیام‌ها</button></div>
+          <p id="suggestionAdminStatus" class="suggestion-status" role="status"></p><div id="suggestionList" class="suggestion-list"></div>
         </div>
       </section>
-
       <div class="home-footnote">
         <span>🔒</span> اتاق‌ها با کد دعوت ساخته می‌شن؛ کد رو فقط با دوستات به اشتراک بذار.
       </div>
