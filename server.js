@@ -348,126 +348,53 @@ app.post("/api/music/:code", (req, res) => {
 });
 
 
-// Suggestions are stored in Supabase so they survive Render restarts/redeploys.
-const suggestionStoreUrl = String(process.env.SUPABASE_URL || "").replace(/\/$/, "");
-const suggestionStoreKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-
-function suggestionStoreReady() {
-  return Boolean(suggestionStoreUrl && suggestionStoreKey);
-}
-
-function suggestionStoreHeaders(extra = {}) {
-  return {
-    apikey: suggestionStoreKey,
-    Authorization: `Bearer ${suggestionStoreKey}`,
-    "Content-Type": "application/json",
-    ...extra
-  };
-}
+// Global community chat is memory-only and resets when this process restarts.
+const publicSuggestions = [];
+let suggestionsEnabled = true;
 
 function checkSuggestionAdmin(req, res) {
   const expected = process.env.SUGGESTION_ADMIN_CODE || "";
   const supplied = String(req.get("x-admin-code") || "");
-  const a = Buffer.from(supplied);
-  const b = Buffer.from(expected);
-  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    res.status(401).json({ error: "کد مدیریت اشتباه است." });
-    return false;
-  }
-  if (!suggestionStoreReady()) {
-    res.status(503).json({ error: "ذخیره‌سازی پیشنهادها هنوز تنظیم نشده است." });
-    return false;
+  const a = Buffer.from(supplied), b = Buffer.from(expected);
+  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a,b)) {
+    res.status(401).json({error:"کد مدیریت اشتباه است."}); return false;
   }
   return true;
 }
-
-app.post("/api/suggestions", async (req, res) => {
-  const now = Date.now();
-  const key = req.ip || "unknown";
-  const recent = (suggestionRateLimits.get(key) || []).filter(time => now - time < 60 * 60 * 1000);
-
-  // Hidden honeypot field: normal visitors never see or fill it.
-  if (String(req.body?.website || "").trim()) return res.json({ ok: true });
-
-  if (recent.length >= 4) {
-    suggestionRateLimits.set(key, recent);
-    return res.status(429).json({ error: "در هر ساعت حداکثر ۴ پیشنهاد می‌توانی بفرستی." });
-  }
-  if (recent.length && now - recent[recent.length - 1] < 60 * 1000) {
-    return res.status(429).json({ error: "برای ارسال پیشنهاد بعدی، یک دقیقه صبر کن." });
-  }
-
-  const message = String(req.body?.message || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
-  if (message.length < 5) {
-    return res.status(400).json({ error: "پیشنهادت کمی کوتاه است؛ حداقل ۵ نویسه بنویس." });
-  }
-  if (message.length > 600) {
-    return res.status(400).json({ error: "متن پیشنهاد حداکثر ۶۰۰ نویسه باشد." });
-  }
-
-  try {
-    if (!suggestionStoreReady()) {
-      return res.status(503).json({ error: "بخش پیشنهادها موقتاً آماده نیست؛ تنظیمات ذخیره‌سازی کامل نشده است." });
-    }
-    const duplicateCheck = await fetch(
-      `${suggestionStoreUrl}/rest/v1/suggestions?select=id&message=eq.${encodeURIComponent(message)}&created_at=gte.${new Date(now - 24 * 60 * 60 * 1000).toISOString()}&limit=1`,
-      { headers: suggestionStoreHeaders() }
-    );
-    if (!duplicateCheck.ok) throw new Error("Suggestion duplicate check failed");
-    const duplicates = await duplicateCheck.json();
-    if (duplicates.length) {
-      return res.status(409).json({ error: "این پیشنهاد قبلاً ثبت شده؛ لطفاً پیشنهاد متفاوتی بنویس." });
-    }
-
-    const saved = await fetch(`${suggestionStoreUrl}/rest/v1/suggestions`, {
-      method: "POST",
-      headers: suggestionStoreHeaders({ Prefer: "return=minimal" }),
-      body: JSON.stringify({ message })
-    });
-    if (!saved.ok) throw new Error("Suggestion save failed");
-
-    recent.push(now);
-    suggestionRateLimits.set(key, recent);
-    res.json({ ok: true });
-  } catch (error) {
-    console.error("Suggestion storage error:", error);
-    res.status(503).json({ error: "ذخیره پیشنهاد انجام نشد؛ کمی بعد دوباره تلاش کن." });
-  }
+app.get("/api/suggestions", (_req,res) => {
+  res.set("Cache-Control","no-store");
+  res.json({suggestions:publicSuggestions.slice(-100),enabled:suggestionsEnabled});
 });
-
-app.get("/api/admin/suggestions", async (req, res) => {
-  if (!checkSuggestionAdmin(req, res)) return;
-  try {
-    const response = await fetch(
-      `${suggestionStoreUrl}/rest/v1/suggestions?select=id,message,created_at,reviewed&order=created_at.desc&limit=100`,
-      { headers: suggestionStoreHeaders() }
-    );
-    if (!response.ok) throw new Error("Suggestion list failed");
-    res.set("Cache-Control", "no-store");
-    res.json({ suggestions: await response.json() });
-  } catch (error) {
-    console.error("Suggestion list error:", error);
-    res.status(503).json({ error: "دریافت پیشنهادها انجام نشد." });
-  }
+app.post("/api/suggestions", (req,res) => {
+  if (!suggestionsEnabled) return res.status(403).json({error:"بخش پیام‌ها فعلاً بسته است."});
+  if (String(req.body?.website || "").trim()) return res.json({ok:true});
+  const now=Date.now(), key=req.ip || "unknown";
+  const recent=(suggestionRateLimits.get(key)||[]).filter(t=>now-t<3600000);
+  if(recent.length>=4){suggestionRateLimits.set(key,recent);return res.status(429).json({error:"در هر ساعت حداکثر ۴ پیام می‌توانی بفرستی."});}
+  if(recent.length && now-recent[recent.length-1]<10000) return res.status(429).json({error:"برای ارسال پیام بعدی کمی صبر کن."});
+  const message=String(req.body?.message||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").trim().slice(0,500);
+  const name=String(req.body?.name||"کاربر").replace(/[\u0000-\u001F\u007F]/g,"").trim().slice(0,24)||"کاربر";
+  if(message.length<2) return res.status(400).json({error:"پیامت خیلی کوتاه است."});
+  if(publicSuggestions.some(x=>x.message===message && now-x.createdAt<60000)) return res.status(409).json({error:"این پیام همین تازگی ارسال شده است."});
+  const item={id:crypto.randomUUID(),name,message,createdAt:now};
+  publicSuggestions.push(item); if(publicSuggestions.length>200) publicSuggestions.shift();
+  recent.push(now); suggestionRateLimits.set(key,recent); res.json({ok:true,suggestion:item});
 });
-
-app.delete("/api/admin/suggestions/:id", async (req, res) => {
-  if (!checkSuggestionAdmin(req, res)) return;
-  const id = String(req.params.id || "");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
-    return res.status(400).json({ error: "شناسه پیشنهاد معتبر نیست." });
-  }
-  try {
-    const response = await fetch(
-      `${suggestionStoreUrl}/rest/v1/suggestions?id=eq.${encodeURIComponent(id)}`,
-      { method: "DELETE", headers: suggestionStoreHeaders({ Prefer: "return=minimal" }) }
-    );
-    if (!response.ok) throw new Error("Suggestion delete failed");
-    res.json({ ok: true });
-  } catch (error) {
-    console.error("Suggestion delete error:", error);
-    res.status(503).json({ error: "حذف پیشنهاد انجام نشد." });
-  }
+app.get("/api/admin/suggestions",(req,res)=>{
+  if(!checkSuggestionAdmin(req,res)) return;
+  res.set("Cache-Control","no-store");
+  res.json({suggestions:[...publicSuggestions].reverse(),enabled:suggestionsEnabled});
+});
+app.patch("/api/admin/suggestions/settings",(req,res)=>{
+  if(!checkSuggestionAdmin(req,res)) return;
+  if(typeof req.body?.enabled!=="boolean") return res.status(400).json({error:"وضعیت ارسالی معتبر نیست."});
+  suggestionsEnabled=req.body.enabled; res.json({ok:true,enabled:suggestionsEnabled});
+});
+app.delete("/api/admin/suggestions/:id",(req,res)=>{
+  if(!checkSuggestionAdmin(req,res)) return;
+  const i=publicSuggestions.findIndex(x=>x.id===String(req.params.id||""));
+  if(i<0) return res.status(404).json({error:"این پیام پیدا نشد."});
+  publicSuggestions.splice(i,1); res.json({ok:true});
 });
 
 app.get("/health", (_req, res) => {
