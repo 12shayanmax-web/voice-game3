@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Voice Game؛ اتاق صوتی خصوصی برای صحبت، چت و گوش‌دادن گروهی به موسیقی.">
+  <title>Voice Game | اتاق صوتی دوستانه</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="صفحه اصلی Voice Game">
+        <span class="brand-icon">♫</span>
+        <span class="brand-name">VOICE <b>GAME</b></span>
+      </a>
+      <div class="topbar-right">
+        <span class="connection-pill"><i id="connectionDot"></i><span id="connectionStatus">آمادهٔ اتصال</span></span>
+        <span class="topbar-caption">فضای خصوصی برای جمع دوستان</span>
+      </div>
+    </header>
+
+    <section id="home" class="home">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> YOUR CREW. YOUR SPACE.</div>
+        <h1>دور هم جمع شید،<br><span>صدا و لحظه‌هاتون رو شریک بشید.</span></h1>
+        <p class="hero-description">یک اتاق بساز، لینک دعوت رو بفرست و با دوستات حرف بزن، چت کن و موسیقی گوش بده.</p>
+        <div class="hero-highlights">
+          <div class="highlight"><span class="highlight-icon">🎙️</span><span><b>گفت‌وگوی صوتی</b><small>ارتباط مستقیم بین اعضا</small></span></div>
+          <div class="highlight"><span class="highlight-icon">🎵</span><span><b>موسیقی مشترک</b><small>کنترل پخش توسط لیدر</small></span></div>
+          <div class="highlight"><span class="highlight-icon">💬</span><span><b>چت گروهی</b><small>در کنار تماس صوتی</small></span></div>
+        </div>
+      </div>
+
+      <div class="join-card">
+        <div class="card-orb">♫</div>
+        <div class="card-heading">
+          <span class="eyebrow">LET'S CONNECT</span>
+          <h2>شروع یک دورهمی</h2>
+          <p>نامت رو بنویس و وارد اتاق شو.</p>
+        </div>
+        <label for="username">اسم نمایشی</label>
+        <input id="username" maxlength="24" placeholder="مثلاً Player" autocomplete="nickname">
+        <button id="createBtn" class="primary">
+          <span>＋</span> ساخت روم جدید
+        </button>
+        <div class="split"><span></span><b>یا با کد وارد شو</b><span></span></div>
+        <div class="join-row">
+          <input id="roomCode" maxlength="5" placeholder="کد ۵ رقمی روم" autocomplete="off" aria-label="کد روم">
+          <button id="joinBtn" class="secondary">ورود <span>←</span></button>
+        </div>
+        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۵ نفر</p>
+        <p id="homeError" class="error" role="alert"></p>
+      </div>
+
+      <section class="suggestion-card" aria-labelledby="suggestionTitle">
+        <div class="suggestion-heading">
+          <div class="suggestion-icon">✦</div>
+          <div>
+            <span class="eyebrow">MAKE IT BETTER</span>
+            <h2 id="suggestionTitle">پیشنهادات و بازخورد شما</h2>
+            <p>چه قابلیتی دوست داری به Voice Game اضافه بشه؟ نظرت رو برامون بنویس.</p>
+          </div>
+        </div>
+        <form id="suggestionForm" class="suggestion-form">
+          <textarea id="suggestionInput" maxlength="600" rows="3" placeholder="مثلاً امکان انتخاب تصویر برای پروفایل..." required></textarea>
+          <div class="suggestion-form-footer">
+            <small>حداکثر ۶۰۰ نویسه</small>
+            <button type="submit" class="secondary suggestion-submit">ارسال پیشنهاد <span>←</span></button>
+          </div>
+          <p id="suggestionStatus" class="suggestion-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <div class="home-footnote">
+        <span>🔒</span> اتاق‌ها با کد دعوت ساخته می‌شن؛ کد رو فقط با دوستات به اشتراک بذار.
+      </div>
+    </section>
+
+    <section id="room" class="room hidden">
+      <div class="room-head">
+        <div>
+          <div class="eyebrow">YOUR PRIVATE ROOM</div>
+          <h2>اتاق گفت‌وگو</h2>
+          <p>کد اتاق: <strong id="roomCodeLabel"></strong> <span class="room-secure">• خصوصی</span></p>
+        </div>
+        <div class="room-actions">
+          <button id="copyInvite" class="secondary small">⧉ کپی لینک دعوت</button>
+          <button id="leaveBtn" class="leave-btn">خروج از روم</button>
+        </div>
+      </div>
+
+      <div class="room-grid">
+        <div class="main-panel">
+          <div class="panel-title">
+            <span><span class="title-mark"></span> اعضای اتاق</span>
+            <span id="memberCount" class="count">۰ نفر</span>
+          </div>
+          <div id="members" class="members">
+            <div class="member-placeholder">در حال آماده‌سازی اتاق...</div>
+          </div>
+
+          <div class="controls">
+            <button id="micBtn" class="control-btn mic-control">🎙️ <span>میکروفون روشن</span></button>
+            <div class="voice-quality"><span class="quality-dot"></span><span>حذف اکو و کاهش نویز فعال</span></div>
+          </div>
+
+          <section class="music-panel">
+            <div class="panel-title">
+              <span><span class="title-mark music-mark"></span> موسیقی مشترک</span>
+              <span id="leaderTag" class="leader-tag">کنترل لیدر</span>
+            </div>
+            <div class="music-info">
+              <div class="music-art"><span>♫</span></div>
+              <div class="music-meta">
+                <b id="trackName">هنوز آهنگی انتخاب نشده</b>
+                <small id="musicStatus">لیدر می‌تواند فایل MP3 آپلود کند</small>
+              </div>
+              <span class="music-equalizer">▂ ▄ ▆ ▄ ▂</span>
+            </div>
+            <audio id="audio" preload="auto"></audio>
+            <div class="progress-row">
+              <span id="currentTime">0:00</span>
+              <input id="seekBar" type="range" min="0" max="100" value="0" aria-label="موقعیت آهنگ">
+              <span id="duration">0:00</span>
+            </div>
+            <div class="music-controls">
+              <button id="playBtn" class="play-btn" disabled aria-label="پخش یا توقف">▶</button>
+              <label class="volume-label">صدای شخصی <input id="personalVolume" type="range" min="0" max="100" value="100"></label>
+              <label class="volume-label">صدای مشترک <input id="sharedVolume" type="range" min="0" max="100" value="70"></label>
+            </div>
+            <div id="leaderMusicTools" class="leader-tools hidden">
+              <label class="upload-btn">＋ انتخاب آهنگ MP3<input id="musicFile" type="file" accept=".mp3,audio/mpeg"></label>
+              <span>حداکثر حجم: ۲۰ مگابایت</span>
+            </div>
+            <p id="musicError" class="error" role="alert"></p>
+          </section>
+
+          <div class="audio-tip">
+            <span>💡</span>
+            <p><b>نکته برای صدای شفاف‌تر:</b> استفاده از هندزفری و فاصلهٔ مناسب میکروفون از دهان، صدای برگشتی و نویز محیط را کمتر می‌کند.</p>
+          </div>
+        </div>
+
+        <aside class="chat-panel">
+          <div class="panel-title"><span><span class="title-mark chat-mark"></span> چت روم</span><span class="chat-live"><i class="chat-dot"></i> زنده</span></div>
+          <div id="messages" class="messages"><div class="empty-chat"><span>💬</span><b>هنوز پیامی نیست</b><small>اولین پیام رو تو بفرست!</small></div></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" maxlength="500" placeholder="پیامت رو بنویس..." autocomplete="off" aria-label="متن پیام">
+            <button aria-label="ارسال پیام">➤</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span class="footer-brand">VOICE GAME</span>
+      <span class="footer-separator">•</span>
+      <span>نسخهٔ بهینه‌شده</span>
+      <span class="footer-spacer"></span>
+      <span>ساخته‌شده برای دورهمی‌های دوستانه</span>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
