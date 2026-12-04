@@ -784,7 +784,7 @@ if (params.get("room")) {
 }
 
 
-// Suggestions are sent to the server and appear in the hosting dashboard logs.
+// Suggestion form: server-side limits, honeypot and duplicate checks prevent spam.
 const suggestionForm = $("suggestionForm");
 if (suggestionForm) {
   suggestionForm.addEventListener("submit", async event => {
@@ -792,7 +792,6 @@ if (suggestionForm) {
     const field = $("suggestionInput");
     const status = $("suggestionStatus");
     const message = field.value.trim();
-
     if (message.length < 5) {
       status.textContent = "لطفاً پیشنهادت رو کمی کامل‌تر بنویس.";
       status.style.color = "#ff91a1";
@@ -803,16 +802,14 @@ if (suggestionForm) {
     submit.disabled = true;
     status.textContent = "در حال ارسال...";
     status.style.color = "";
-
     try {
       const response = await fetch("/api/suggestions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message })
+        body: JSON.stringify({ message, website: $("suggestionWebsite")?.value || "" })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "ارسال پیشنهاد انجام نشد.");
-
       field.value = "";
       status.textContent = "ممنون! پیشنهادت ثبت شد. 🌟";
       status.style.color = "#55dfbd";
@@ -824,6 +821,84 @@ if (suggestionForm) {
     }
   });
 }
+
+// Admin code is kept only in this page's memory and is checked by the server.
+const adminToggle = $("suggestionAdminToggle");
+const adminPanel = $("suggestionAdmin");
+const adminCodeInput = $("suggestionAdminCode");
+const adminStatus = $("suggestionAdminStatus");
+const suggestionList = $("suggestionList");
+let suggestionAdminCode = "";
+
+if (adminToggle && adminPanel) {
+  adminToggle.addEventListener("click", () => adminPanel.classList.toggle("hidden"));
+}
+
+async function loadAdminSuggestions() {
+  suggestionAdminCode = adminCodeInput?.value || "";
+  if (!suggestionAdminCode) {
+    adminStatus.textContent = "اول کد مدیریت را وارد کن.";
+    adminStatus.style.color = "#ff91a1";
+    return;
+  }
+  adminStatus.textContent = "در حال دریافت پیشنهادها...";
+  adminStatus.style.color = "";
+  suggestionList.replaceChildren();
+  try {
+    const response = await fetch("/api/admin/suggestions", {
+      headers: { "x-admin-code": suggestionAdminCode },
+      cache: "no-store"
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "دریافت پیشنهادها ناموفق بود.");
+    adminStatus.textContent = result.suggestions.length
+      ? `${result.suggestions.length} پیشنهاد اخیر`
+      : "هنوز پیشنهادی ثبت نشده است.";
+    adminStatus.style.color = "#55dfbd";
+
+    result.suggestions.forEach(item => {
+      const card = document.createElement("article");
+      card.className = "suggestion-admin-item";
+      const message = document.createElement("p");
+      message.textContent = item.message;
+      const date = document.createElement("small");
+      date.textContent = new Date(item.created_at).toLocaleString("fa-IR");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "admin-delete";
+      remove.textContent = "حذف پیشنهاد";
+      remove.addEventListener("click", async () => {
+        if (!confirm("این پیشنهاد حذف شود؟")) return;
+        remove.disabled = true;
+        try {
+          const deleted = await fetch(`/api/admin/suggestions/${encodeURIComponent(item.id)}`, {
+            method: "DELETE",
+            headers: { "x-admin-code": suggestionAdminCode }
+          });
+          const outcome = await deleted.json();
+          if (!deleted.ok) throw new Error(outcome.error || "حذف انجام نشد.");
+          card.remove();
+          adminStatus.textContent = "پیشنهاد حذف شد.";
+          if (!suggestionList.children.length) adminStatus.textContent = "همه پیشنهادها حذف شدند.";
+        } catch (error) {
+          remove.disabled = false;
+          adminStatus.textContent = error.message;
+          adminStatus.style.color = "#ff91a1";
+        }
+      });
+      card.append(message, date, remove);
+      suggestionList.append(card);
+    });
+  } catch (error) {
+    adminStatus.textContent = error.message || "خطا در دریافت پیشنهادها.";
+    adminStatus.style.color = "#ff91a1";
+  }
+}
+
+$("loadSuggestionsBtn")?.addEventListener("click", loadAdminSuggestions);
+adminCodeInput?.addEventListener("keydown", event => {
+  if (event.key === "Enter") loadAdminSuggestions();
+});
 
 if (socket.connected) {
   const dot = $("connectionDot");
