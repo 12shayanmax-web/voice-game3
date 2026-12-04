@@ -71,12 +71,27 @@
         </div>
         <form id="suggestionForm" class="suggestion-form">
           <textarea id="suggestionInput" maxlength="600" rows="3" placeholder="مثلاً امکان انتخاب تصویر برای پروفایل..." required></textarea>
+          <input id="suggestionWebsite" class="suggestion-honeypot" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="suggestion-form-footer">
             <small>حداکثر ۶۰۰ نویسه</small>
             <button type="submit" class="secondary suggestion-submit">ارسال پیشنهاد <span>←</span></button>
           </div>
           <p id="suggestionStatus" class="suggestion-status" role="status" aria-live="polite"></p>
         </form>
+      </section>
+
+      <section class="suggestion-admin-wrap">
+        <button id="suggestionAdminToggle" class="admin-toggle" type="button">🔐 مدیریت پیشنهادها</button>
+        <div id="suggestionAdmin" class="suggestion-admin hidden">
+          <h3>مدیریت پیشنهادهای کاربران</h3>
+          <p>برای مشاهده و حذف پیشنهادها، کد مدیریت را وارد کن.</p>
+          <div class="admin-login-row">
+            <input id="suggestionAdminCode" type="password" maxlength="100" placeholder="کد مدیریت" autocomplete="off">
+            <button id="loadSuggestionsBtn" class="secondary" type="button">نمایش پیشنهادها</button>
+          </div>
+          <p id="suggestionAdminStatus" class="suggestion-status" role="status"></p>
+          <div id="suggestionList" class="suggestion-list"></div>
+        </div>
       </section>
 
       <div class="home-footnote">
