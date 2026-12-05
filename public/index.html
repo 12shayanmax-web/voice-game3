@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-20">
+  <link rel="stylesheet" href="/style.css?v=20261205-23">
 </head>
 <body>
   <div id="splash" class="splash"><div class="splash-mark">♫</div><div class="splash-tagline"><strong class="splash-tagline-en">Beyond The Game<span>.</span></strong><small class="splash-tagline-fa" lang="fa" dir="rtl">فراتر از دنیای بازی.</small></div><span>VOICE GAME • ساخته شده توسط شایان</span></div>
@@ -182,11 +182,8 @@
 
           <div class="controls">
             <button id="micBtn" class="control-btn mic-control">🎙️ <span>میکروفون روشن</span></button>
-            <button id="videoComingSoon" class="video-coming-soon" type="button">▣ تماس تصویری</button>
-            <div class="voice-quality"><span class="quality-dot"></span><span>حذف اکو و کاهش نویز فعال</span></div>
-          </div>
-
-          <section id="videoCallPanel" class="video-call-panel hidden" aria-label="تماس تصویری">
+            <button id="videoComingSoon" class="video-coming-soon" type="button">▣ نمایش تصویر اعضا</button>
+            <section id="videoCallPanel" class="video-call-panel hidden" aria-label="تصویر اعضای تماس صوتی">
             <div class="video-panel-heading">
               <div><b>تماس تصویری گروهی</b><small>تصویر فقط با انتخاب خودت روشن می‌شود؛ حداکثر ۷ نفر</small></div>
               <span class="video-private-note">خصوصی</span>
@@ -198,8 +195,10 @@
               <button id="stopVideoBtn" class="secondary" type="button" disabled>توقف تصویر</button>
             </div>
             <div id="remoteVideoGrid" class="video-grid"></div>
-            <p class="video-help">برای فعال‌کردن تصویر، اجازه دوربین را فقط پس از فشردن دکمه روشن‌کردن بده. اشتراک‌گذاری صفحه در بعضی گوشی‌ها پشتیبانی نمی‌شود.</p>
-          </section>
+            <p class="video-help">تصویر اختیاری است. دوربین فقط پس از انتخاب خودت روشن می‌شود؛ حداکثر ۷ نفر. اشتراک‌گذاری صفحه به پشتیبانی دستگاه و مرورگر بستگی دارد.</p>
+            </section>
+            <div class="voice-quality"><span class="quality-dot"></span><span>حذف اکو و کاهش نویز فعال</span></div>
+          </div>
 
           <section class="music-panel">
             <div class="panel-title">
@@ -228,6 +227,11 @@
             <div id="leaderMusicTools" class="leader-tools hidden">
               <label class="upload-btn">＋ انتخاب آهنگ MP3<input id="musicFile" type="file" accept=".mp3,audio/mpeg"></label>
               <span>اعضا می‌توانند آهنگ بفرستند؛ پخش دست لیدر است • حداکثر ۲۰ مگابایت</span><progress id="uploadProgress" class="upload-progress hidden" max="100" value="0"></progress><small id="uploadProgressText" class="upload-progress-text" aria-live="polite"></small>
+              <div class="leader-video-setting">
+                <b>مدیریت روم</b>
+                <button id="toggleRoomVideoBtn" class="secondary" type="button">غیرفعال‌کردن تصویر اعضا</button>
+                <small id="roomVideoAdminStatus">فعال‌سازی تصویر برای اعضای همین روم</small>
+              </div>
             </div>
             <p id="musicError" class="error" role="alert"></p>
           </section>
@@ -260,6 +264,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-21"></script>
+  <script src="/app.js?v=20261205-23"></script>
 </body>
 </html>
