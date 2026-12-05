@@ -25,6 +25,7 @@ let intentionalLeave = false;
 let joining = false;
 let pendingRoomRequests = new Map();
 let publicRoomsRefreshBusy = false;
+let roomAdminCode = "";
 
 const audio = $("audio");
 
@@ -721,8 +722,13 @@ async function startRoom(action) {
       });
     }
 
+    const wantsPublicRoom = $("publicRoom").checked;
+    if (action === "create" && !wantsPublicRoom && !roomAdminCode) {
+      showError("homeError", "برای ساخت اتاق مخفی، اول کد مدیریت را تأیید کن.");
+      return;
+    }
     const payload = action === "create"
-      ? { name, roomName: $("roomName").value.trim(), isPublic: $("publicRoom").checked }
+      ? { name, roomName: $("roomName").value.trim(), isPublic: wantsPublicRoom, ...(wantsPublicRoom ? {} : { adminCode: roomAdminCode }) }
       : { code: $("roomCode").value.trim().toUpperCase(), name };
 
     const eventName = action === "create" ? "create-room" : "join-room";
@@ -752,6 +758,43 @@ async function startRoom(action) {
 
 $("createBtn").onclick = () => startRoom("create");
 $("joinBtn").onclick = () => startRoom("join");
+
+$("publicRoom").checked = true;
+$("publicRoom").addEventListener("change", async () => {
+  const toggle = $("publicRoom");
+  if (toggle.checked) {
+    roomAdminCode = "";
+    return;
+  }
+  const code = window.prompt("برای فعال‌کردن ساخت اتاق مخفی، کد مدیریت را وارد کن:");
+  if (!code) {
+    toggle.checked = true;
+    return;
+  }
+  toggle.disabled = true;
+  try {
+    if (!socket.connected) await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("اتصال به سرور برقرار نشد.")), 8000);
+      socket.once("connect", () => { clearTimeout(timeout); resolve(); });
+      socket.connect();
+    });
+    const result = await new Promise(resolve => socket.emit("verify-room-admin", { code }, resolve));
+    if (!result?.ok) {
+      roomAdminCode = "";
+      toggle.checked = true;
+      showError("homeError", result?.error || "کد مدیریت تأیید نشد.");
+      return;
+    }
+    roomAdminCode = code;
+    showError("homeError", "");
+  } catch (error) {
+    roomAdminCode = "";
+    toggle.checked = true;
+    showError("homeError", error.message || "بررسی کد مدیریت انجام نشد.");
+  } finally {
+    toggle.disabled = false;
+  }
+});
 
 function renderPublicRooms(rooms) {
   const host = $("publicRoomsList");
