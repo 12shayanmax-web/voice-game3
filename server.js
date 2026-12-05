@@ -218,7 +218,7 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
   }
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
-  const username = String(req.body?.username || "").normalize("NFC").trim();
+  const username = String(req.body?.username || "").normalize("NFC").trim().toLocaleLowerCase("en-US");
   const avatar = String(req.body?.avatar || "avatar_01");
   if (!["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(avatar)) {
     return res.status(400).json({ error: "آواتار انتخاب‌شده معتبر نیست." });
