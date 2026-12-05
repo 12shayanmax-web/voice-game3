@@ -49,6 +49,34 @@
           <h2>شروع یک دورهمی</h2>
           <p>نامت رو بنویس و وارد اتاق شو.</p>
         </div>
+        <section class="account-panel" aria-labelledby="accountTitle">
+          <div class="account-heading"><div><span class="eyebrow">YOUR ACCOUNT</span><h3 id="accountTitle">حساب کاربری</h3><p>با ایمیل وارد شو تا نام کاربری‌ات روی دستگاه‌های مختلف همراهت باشد.</p></div><span class="account-icon">♙</span></div>
+          <div id="accountGuest">
+            <div class="account-tabs">
+              <button id="showRegister" type="button" class="account-tab active">ثبت‌نام</button>
+              <button id="showLogin" type="button" class="account-tab">ورود</button>
+            </div>
+            <p id="registerNotice" class="register-notice hidden">یه بار می‌تونی ثبت‌نام کنی‌ها؛ <strong>الکی پول ندادم</strong> این قسمت رو بیارم!</p>
+            <form id="accountForm" class="account-form">
+              <div id="accountUsernameWrap">
+                <label for="accountUsername">نام کاربری یکتا</label>
+                <input id="accountUsername" maxlength="24" minlength="3" placeholder="مثلاً Shayan_ZP" autocomplete="username">
+                <small>۳ تا ۲۴ نویسه؛ بدون فاصله</small>
+              </div>
+              <label for="accountEmail">ایمیل</label>
+              <input id="accountEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required>
+              <label for="accountPassword">رمز عبور</label>
+              <input id="accountPassword" type="password" minlength="8" maxlength="128" placeholder="حداقل ۸ نویسه" autocomplete="new-password" required>
+              <button id="accountSubmit" class="primary account-submit" type="submit">ساخت حساب</button>
+            </form>
+            <p id="accountError" class="account-error" role="alert" aria-live="polite"></p>
+          </div>
+          <div id="accountSignedIn" class="account-signed-in hidden">
+            <div class="account-avatar" id="accountAvatar">S</div>
+            <div class="account-user-meta"><strong id="accountGreeting">کاربر</strong><small id="accountEmailLabel"></small><span>حساب متصل است</span></div>
+            <button id="accountLogout" class="secondary small" type="button">خروج از حساب</button>
+          </div>
+        </section>
         <label for="username">اسم نمایشی</label>
         <input id="username" maxlength="24" placeholder="نام نمایشی خودت" autocomplete="nickname" required>
         <label for="roomName">نام اتاق (اختیاری)</label>
