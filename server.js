@@ -16,7 +16,7 @@ const io = new Server(server, {
 });
 
 const PORT = Number(process.env.PORT) || 3000;
-const MAX_ROOM_MEMBERS = 10;
+const MAX_ROOM_MEMBERS = 5;
 const MAX_CHAT_LENGTH = 500;
 const uploadDir = path.join(__dirname, "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -160,8 +160,6 @@ function joinRoom(socket, code, name, reply) {
     return;
   }
 
-  leaveCurrent(socket);
-
   const cleanName = String(name || "")
     .replace(/[\\u0000-\\u001f\\u007f]/g, "")
     .trim()
@@ -170,6 +168,8 @@ function joinRoom(socket, code, name, reply) {
     reply?.({ ok: false, error: "وارد کردن نام نمایشی الزامی است." });
     return;
   }
+
+  leaveCurrent(socket);
 
   socket.join(code);
   socket.data.roomCode = code;
