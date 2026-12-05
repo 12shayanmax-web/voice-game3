@@ -317,8 +317,8 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
 });
 
 app.post("/api/auth/login", sameOriginOnly, async (req, res) => {
-  if (!authRateAllowed(req, "login", 20, 10 * 60 * 1000)) {
-    return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+  if (!authRateAllowed(req, "login", 40, 10 * 60 * 1000)) {
+    return res.status(429).json({ error: "تعداد درخواست‌های ورود از این شبکه در ۱۰ دقیقه زیاد شده است. لطفاً کمی صبر کن و دوباره تلاش کن." });
   }
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
