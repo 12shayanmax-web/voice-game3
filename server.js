@@ -186,7 +186,17 @@ async function findProfileBy(field, value) {
 }
 
 function isAccountAdmin(session) {
-  return session?.profile?.role === "admin" || session?.profile?.is_admin === true;
+  // Admin status must come from the persisted profile returned by Fikaro.
+  // Never infer it from browser input or a temporary registration flag.
+  const profile = session?.profile;
+  return profile?.role === "admin" || profile?.is_admin === true;
+}
+
+function unwrapProfile(result) {
+  const profile = result?.data && !Array.isArray(result.data)
+    ? result.data
+    : (result?.profile || result);
+  return profile && typeof profile === "object" && !Array.isArray(profile) ? profile : null;
 }
 
 function publicAccount(session) {
@@ -267,12 +277,23 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
 
     const profilePayload = { user_id: userId, display_name: username, avatar, bio: "" };
     if (wantsAdmin) profilePayload.role = "admin";
-    const profileResult = await fikaroRequest("/profile", {
+    await fikaroRequest("/profile", {
       method: "POST",
       body: profilePayload
     });
-    session.profile = profileResult?.data || profileResult;
-    if (wantsAdmin) session.profile.role = "admin";
+
+    // Re-read the profile from the database instead of trusting the POST body
+    // or a response object that may contain unpersisted client-supplied fields.
+    session.profile = await findProfileBy("user_id", userId);
+    if (!session.profile) {
+      throw Object.assign(new Error("Profile could not be reloaded after creation"), { status: 502 });
+    }
+    if (wantsAdmin && !isAccountAdmin(session)) {
+      console.error("Fikaro profile did not persist the admin role for user:", userId);
+      return res.status(503).json({
+        error: "حساب ساخته شد، اما سرویس پروفایل نقش مدیریت را ذخیره نکرد. فعلاً دسترسی مدیریت فعال نشده تا امنیت حساب‌ها حفظ شود."
+      });
+    }
     const sessionId = crypto.randomBytes(32).toString("base64url");
     authSessions.set(sessionId, session);
     setAuthCookie(req, res, sessionId);
