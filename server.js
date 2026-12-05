@@ -909,6 +909,41 @@ async function listStoredSuggestions(limit = 100) {
   return result.data.map(normalizeSuggestion);
 }
 
+let suggestionSettingsRecordId = "";
+
+async function getSuggestionSettings() {
+  const result = await fikaroRequest("/suggestion_settings?limit=1");
+  if (!Array.isArray(result?.data)) {
+    throw Object.assign(new Error("Invalid suggestion settings response"), {status:502});
+  }
+  let record = result.data[0];
+  if (!record) {
+    record = await fikaroRequest("/suggestion_settings", {
+      method:"POST",
+      body:{enabled:true}
+    });
+  }
+  if (!record?.id || typeof record.enabled !== "boolean") {
+    throw Object.assign(new Error("Invalid suggestion settings record"), {status:502});
+  }
+  suggestionSettingsRecordId = String(record.id);
+  suggestionsEnabled = record.enabled;
+  return record;
+}
+
+async function saveSuggestionEnabled(enabled) {
+  if (!suggestionSettingsRecordId) await getSuggestionSettings();
+  const record = await fikaroRequest("/suggestion_settings/" + encodeURIComponent(suggestionSettingsRecordId), {
+    method:"PATCH",
+    body:{enabled}
+  });
+  if (typeof record?.enabled !== "boolean") {
+    throw Object.assign(new Error("Invalid updated suggestion settings"), {status:502});
+  }
+  suggestionsEnabled = record.enabled;
+  return record.enabled;
+}
+
 function suggestionDbError(res, error) {
   console.error("Fikaro suggestions request failed:", {
     status: Number(error?.status) || 0,
@@ -928,6 +963,7 @@ function suggestionDbError(res, error) {
 app.get("/api/suggestions", async (_req,res) => {
   res.set("Cache-Control","no-store");
   try {
+    await getSuggestionSettings();
     const suggestions = await listStoredSuggestions(100);
     res.json({suggestions: suggestions.reverse(), enabled:suggestionsEnabled});
   } catch (error) {
@@ -941,6 +977,8 @@ app.get("/api/suggestions", async (_req,res) => {
 });
 
 app.post("/api/suggestions", async (req,res) => {
+  try { await getSuggestionSettings(); }
+  catch { /* Continue with the in-memory fallback when Fikaro is unavailable. */ }
   if (!suggestionsEnabled) return res.status(403).json({error:"بخش پیام‌ها فعلاً بسته است."});
   if (String(req.body?.website || "").trim()) return res.json({ok:true});
   const now=Date.now(), key=req.ip || "unknown";
@@ -986,6 +1024,7 @@ app.get("/api/admin/suggestions", async (req,res)=>{
   if(!checkSuggestionAdmin(req,res)) return;
   res.set("Cache-Control","no-store");
   try {
+    await getSuggestionSettings();
     const suggestions = await listStoredSuggestions(100);
     res.json({suggestions,enabled:suggestionsEnabled});
   } catch (error) {
@@ -994,11 +1033,17 @@ app.get("/api/admin/suggestions", async (req,res)=>{
   }
 });
 
-app.patch("/api/admin/suggestions/settings",(req,res)=>{
+app.patch("/api/admin/suggestions/settings",async (req,res)=>{
   if(!checkSuggestionAdmin(req,res)) return;
   if(typeof req.body?.enabled!=="boolean") return res.status(400).json({error:"وضعیت ارسالی معتبر نیست."});
-  suggestionsEnabled=req.body.enabled;
-  res.json({ok:true,enabled:suggestionsEnabled});
+  try {
+    await saveSuggestionEnabled(req.body.enabled);
+    res.json({ok:true,enabled:suggestionsEnabled,storage:"database"});
+  } catch (error) {
+    suggestionsEnabled=req.body.enabled;
+    console.warn("Fikaro settings update failed; using in-memory setting.");
+    res.json({ok:true,enabled:suggestionsEnabled,storage:"memory"});
+  }
 });
 
 app.delete("/api/admin/suggestions/:id",async (req,res)=>{
