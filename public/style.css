@@ -1563,3 +1563,39 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .splash-tagline-en { font-size: 25px; }
   .splash-tagline-fa { font-size: 10px; }
 }
+
+
+/* Optional group video calling */
+.video-call-panel {
+  margin: 18px 0 22px;
+  padding: 18px;
+  border: 1px solid rgba(193,226,198,.16);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #142219, #0d1711);
+}
+.video-panel-heading, .video-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.video-panel-heading b { display:block; color:#eef7eb; font-size:16px; }
+.video-panel-heading small, .video-help, .video-admin-control small { display:block; color:#9aafa0; font-size:11px; line-height:1.8; }
+.video-private-note { color:#d7f39a; font-size:11px; border:1px solid rgba(214,255,87,.2); border-radius:99px; padding:5px 10px; }
+.video-toolbar { justify-content:flex-start; margin:15px 0; }
+.video-toolbar button, .video-admin-control button { min-height:38px; padding:8px 12px; }
+.video-toolbar button:disabled, .video-admin-control button:disabled { opacity:.45; cursor:not-allowed; }
+.video-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+.video-tile { position:relative; min-height:150px; overflow:hidden; border:1px solid rgba(193,226,198,.16); border-radius:14px; background:#080e0b; }
+.video-tile video { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:#080e0b; }
+.video-tile span { display:block; padding:8px 10px; color:#e7f2e8; font-size:11px; background:rgba(7,14,10,.88); }
+.video-tile.video-paused video { opacity:.18; }
+.video-tile.video-paused::after { content:"دوربین خاموش"; position:absolute; inset:35% 0 auto; color:#d5e4d7; text-align:center; font-size:12px; pointer-events:none; }
+.local-video-tile { border-color:rgba(214,255,87,.38); }
+.video-help { margin:12px 0 0; }
+.video-admin-control { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-top:12px; padding:12px; border:1px solid rgba(193,226,198,.14); border-radius:12px; background:rgba(0,0,0,.12); }
+.video-admin-control b { color:#e4f2df; font-size:12px; }
+.video-admin-control small { flex-basis:100%; }
+@media (max-width:640px) {
+  .video-call-panel { padding:13px; }
+  .video-toolbar { display:grid; grid-template-columns:1fr 1fr; }
+  .video-toolbar button { min-width:0; font-size:11px; }
+  .video-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .video-tile { min-height:110px; }
+}
+
