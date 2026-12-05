@@ -266,8 +266,9 @@ function isLeader() {
 }
 
 function updateLeaderUI() {
-  $("leaderMusicTools").classList.remove("hidden");
+  $("leaderMusicTools").classList.toggle("hidden", !isLeader());
   $("leaderTag").textContent = isLeader() ? "👑 کنترل دست توست" : "کنترل لیدر";
+  updateRoomVideoAdminUI();
   $("sharedVolume").disabled = !isLeader();
   $("playBtn").disabled = !isLeader() || !musicState;
   $("seekBar").disabled = !isLeader() || !musicState;
@@ -817,8 +818,9 @@ socket.on("room-state", state => {
   const previousLeader = leaderId;
   members = state.members || [];
   leaderId = state.leaderId;
-  videoCallsEnabled = state.videoCallsEnabled !== false;
+  videoCallsEnabled = state.videoCallsEnabled === true;
   updateVideoControls();
+  updateRoomVideoAdminUI();
   if (members.length > 7 && (cameraStream || screenStream)) {
     toast("تعداد اعضا از سقف تماس تصویری بیشتر شد؛ تصویر شما متوقف شد.");
     stopAllLocalVideo();
@@ -847,10 +849,11 @@ socket.on("room-state", state => {
   }
 });
 
-socket.on("video-feature-state", data => {
-  videoCallsEnabled = data?.enabled === true;
+socket.on("room-video-disabled", () => {
+  videoCallsEnabled = false;
   updateVideoControls();
-  if (!videoCallsEnabled) stopAllLocalVideo();
+  stopAllLocalVideo();
+  toast("لیدر تماس تصویری این روم را غیرفعال کرد.");
 });
 socket.on("public-rooms", rooms => renderPublicRooms(rooms));
 socket.on("room-join-request", data => {
@@ -1395,43 +1398,10 @@ async function loadAdminSuggestions(){
   adminStatus.textContent="در حال بررسی کد...";
   try{const r=await fetch("/api/admin/suggestions",{headers:{"x-admin-code":suggestionAdminCode},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"ورود ناموفق بود.");
     adminControls.classList.remove("hidden");toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"بخش پیام‌ها باز است.":"بخش پیام‌ها بسته است.";adminStatus.style.color="#55dfbd";suggestionList.replaceChildren();
-    await loadVideoAdminSettings();
     d.suggestions.forEach(item=>{const card=document.createElement("article");card.className="suggestion-admin-item";const msg=document.createElement("p");msg.textContent=item.message;const meta=document.createElement("small");meta.textContent=(item.name||"کاربر")+" • "+new Date(item.createdAt).toLocaleString("fa-IR");const del=document.createElement("button");del.type="button";del.className="admin-delete";del.textContent="حذف پیام";del.onclick=async()=>{if(!confirm("این پیام حذف شود؟"))return;del.disabled=true;try{const dr=await fetch("/api/admin/suggestions/"+encodeURIComponent(item.id),{method:"DELETE",headers:{"x-admin-code":suggestionAdminCode}});const dd=await dr.json();if(!dr.ok)throw new Error(dd.error||"حذف انجام نشد.");card.remove();lastSuggestionSignature="";await refreshPublicSuggestions();}catch(err){del.disabled=false;adminStatus.textContent=err.message;}};card.append(msg,meta,del);suggestionList.append(card);});
     if(!d.suggestions.length)adminStatus.textContent="هنوز پیامی ثبت نشده است.";
   }catch(err){adminStatus.textContent=err.message||"خطا در دریافت پیام‌ها.";adminStatus.style.color="#ff91a1";adminControls.classList.add("hidden");}
 }
-async function loadVideoAdminSettings() {
-  const button = $("toggleVideoCallsBtn"), status = $("videoAdminStatus");
-  if (!button || !suggestionAdminCode) return;
-  try {
-    const response = await fetch("/api/video/settings", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "وضعیت تماس تصویری دریافت نشد.");
-    videoCallsEnabled = data.enabled !== false;
-    button.textContent = videoCallsEnabled ? "غیرفعال‌کردن تماس تصویری" : "فعال‌کردن تماس تصویری";
-    status.textContent = videoCallsEnabled ? "تماس تصویری برای همه روم‌ها فعال است." : "تماس تصویری برای همه روم‌ها غیرفعال است.";
-    updateVideoControls();
-  } catch (error) { status.textContent = error.message; }
-}
-$("toggleVideoCallsBtn")?.addEventListener("click", async () => {
-  const button = $("toggleVideoCallsBtn"), status = $("videoAdminStatus");
-  button.disabled = true;
-  try {
-    const response = await fetch("/api/admin/video/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-admin-code": suggestionAdminCode },
-      body: JSON.stringify({ enabled: !videoCallsEnabled })
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "تغییر وضعیت تماس تصویری انجام نشد.");
-    videoCallsEnabled = data.enabled === true;
-    button.textContent = videoCallsEnabled ? "غیرفعال‌کردن تماس تصویری" : "فعال‌کردن تماس تصویری";
-    status.textContent = videoCallsEnabled ? "تماس تصویری فعال شد." : "تماس تصویری غیرفعال شد.";
-    updateVideoControls();
-    if (!videoCallsEnabled) await stopAllLocalVideo();
-  } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
-});
 $("loadSuggestionsBtn")?.addEventListener("click",loadAdminSuggestions);adminCodeInput?.addEventListener("keydown",e=>{if(e.key==="Enter")loadAdminSuggestions();});
 
 async function loadAccountUsers() {
@@ -1569,7 +1539,7 @@ function updateVideoControls() {
   const panel = $("videoCallPanel");
   if (!start || !panel) return;
   start.disabled = !videoCallsEnabled;
-  start.innerHTML = videoCallsEnabled ? "▣ تماس تصویری" : "▣ تماس تصویری غیرفعال";
+  start.innerHTML = videoCallsEnabled ? "▣ نمایش تصویر اعضا" : "▣ تصویر توسط لیدر غیرفعال شده";
   if (!videoCallsEnabled) panel.classList.add("hidden");
   const inRoom = !!roomCode;
   ["cameraBtn", "switchCameraBtn", "screenShareBtn", "stopVideoBtn"].forEach(id => {
@@ -1583,6 +1553,38 @@ function updateVideoControls() {
   const stopButton = $("stopVideoBtn");
   if (stopButton) stopButton.disabled = !cameraStream && !screenStream;
 }
+
+function updateRoomVideoAdminUI() {
+  const tools = $("leaderMusicTools");
+  const button = $("toggleRoomVideoBtn");
+  const status = $("roomVideoAdminStatus");
+  if (!button || !status) return;
+  const leader = isLeader();
+  if (tools) tools.classList.toggle("hidden", !leader);
+  button.textContent = videoCallsEnabled ? "غیرفعال‌کردن تصویر اعضا" : "فعال‌کردن تصویر اعضا";
+  status.textContent = videoCallsEnabled
+    ? "تصویر اعضا در همین روم فعال است؛ هر نفر خودش انتخاب می‌کند."
+    : "تصویر برای همه اعضای این روم غیرفعال است.";
+  button.disabled = !leader || !roomCode;
+}
+
+$("toggleRoomVideoBtn")?.addEventListener("click", () => {
+  if (!isLeader() || !roomCode) return;
+  const button = $("toggleRoomVideoBtn");
+  button.disabled = true;
+  socket.emit("leader-set-video-enabled", { enabled: !videoCallsEnabled }, result => {
+    button.disabled = false;
+    if (!result?.ok) {
+      toast(result?.error || "تغییر وضعیت تصویر انجام نشد.");
+      return;
+    }
+    videoCallsEnabled = result.enabled === true;
+    updateVideoControls();
+    updateRoomVideoAdminUI();
+    if (!videoCallsEnabled) stopAllLocalVideo();
+    toast(videoCallsEnabled ? "تصویر اعضای این روم فعال شد." : "تصویر اعضای این روم غیرفعال شد.");
+  });
+});
 
 async function replaceOutgoingVideoTrack(track, stream) {
   const jobs = [];
@@ -1686,6 +1688,4 @@ $("cameraBtn")?.addEventListener("click", () => cameraStream ? stopAllLocalVideo
 $("switchCameraBtn")?.addEventListener("click", switchCamera);
 $("screenShareBtn")?.addEventListener("click", startScreenShare);
 $("stopVideoBtn")?.addEventListener("click", stopAllLocalVideo);
-fetch("/api/video/settings", { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(data => {
-  if (data) { videoCallsEnabled = data.enabled !== false; updateVideoControls(); }
-}).catch(error => console.warn("Video settings unavailable:", error));
+
