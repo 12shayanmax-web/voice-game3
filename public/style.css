@@ -1359,3 +1359,116 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .card-heading { padding: 0 35px; }
   .card-heading h2 { font-size: 23px; }
 }
+
+
+/* ===== Desktop density correction =====
+   Use the available width instead of stacking every homepage section.
+*/
+@media (min-width: 1000px) {
+  .shell { width: min(1380px, calc(100% - 72px)); }
+  .topbar { min-height: 68px; margin-top: 12px; }
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(440px, .92fr);
+    grid-template-areas:
+      "hero join"
+      "rooms suggestions";
+    align-items: start;
+    column-gap: 24px;
+    row-gap: 20px;
+    padding: 28px 0 16px;
+  }
+  .hero-copy {
+    grid-area: hero;
+    align-self: center;
+    padding: 22px 10px 24px 0;
+    text-align: right;
+  }
+  .hero-copy .eyebrow { justify-content: flex-start; }
+  .hero-copy h1 {
+    max-width: 680px;
+    margin: 14px 0 12px;
+    font-size: clamp(38px, 3.5vw, 54px);
+    line-height: 1.32;
+  }
+  .hero-description { max-width: 580px; margin: 0; font-size: 13px; line-height: 1.9; }
+  .hero-highlights { justify-content: flex-start; gap: 9px; margin-top: 22px; }
+  .highlight { min-width: 0; flex: 1 1 0; padding: 11px 10px; }
+  .highlight-icon { width: 29px; height: 29px; }
+  .highlight b { font-size: 10px; }
+  .highlight small { font-size: 8px; }
+  .join-card {
+    grid-area: join;
+    width: 100%;
+    max-width: none;
+    align-self: start;
+    padding: 23px 25px 20px;
+    border-radius: 21px;
+  }
+  .card-orb { width: 40px; height: 40px; top: 20px; left: 22px; font-size: 20px; }
+  .card-heading { padding: 0 42px; }
+  .card-heading h2 { margin: 5px 0 2px; font-size: 23px; }
+  .card-heading p { margin: 0; }
+  .account-panel { margin: 15px 0; padding: 14px; }
+  .account-heading { margin-bottom: 10px; }
+  .account-heading p { line-height: 1.6; }
+  .account-tabs { margin-bottom: 10px; }
+  .account-form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 12px; row-gap: 6px; }
+  .account-form #accountUsernameWrap,
+  .account-form #accountSubmit,
+  .account-form #accountError { grid-column: 1 / -1; }
+  .account-form label { margin-top: 2px; }
+  .account-form input:not([type="radio"]) { min-width: 0; }
+  .account-form small { line-height: 1.45; }
+  .animal-avatar-grid { gap: 7px; }
+  .animal-avatar-option { padding: 6px; }
+  .owner-activation-wrap { margin-top: 9px; padding: 10px; }
+  .join-card > label { margin-top: 7px; }
+  .join-card > input { margin-bottom: 5px; }
+  .join-card > #createBtn { margin-top: 10px; }
+  .join-card .split { margin: 12px 0; }
+  .join-card .capacity-note { margin: 8px 0 0; }
+  .public-rooms-panel {
+    grid-area: rooms;
+    width: 100%;
+    margin: 0;
+    padding: 19px;
+    align-self: start;
+  }
+  .public-rooms-heading { margin-bottom: 12px; }
+  .public-rooms-heading h2 { margin: 3px 0; font-size: 20px; }
+  .public-rooms-heading p { font-size: 11px; }
+  .public-rooms-list { max-height: 230px; overflow: auto; }
+  .suggestion-card {
+    grid-area: suggestions;
+    width: 100%;
+    margin: 0;
+    padding: 19px;
+    align-self: start;
+  }
+  .suggestion-heading { margin-bottom: 12px; }
+  .suggestion-heading h2 { margin: 3px 0; font-size: 20px; }
+  .suggestion-heading p { font-size: 10px; line-height: 1.7; }
+  .suggestion-chat-area { gap: 10px; }
+  .suggestion-chat-messages { max-height: 210px; min-height: 120px; }
+  .suggestion-form { gap: 8px; }
+  .suggestion-admin-wrap { margin-top: 10px; }
+  .home-footnote { margin: 8px 0; }
+  .footer { margin-top: 8px; padding-top: 12px; padding-bottom: 12px; }
+}
+@media (min-width: 851px) and (max-width: 999px) {
+  .shell { width: calc(100% - 40px); }
+  .home { display: grid; grid-template-columns: minmax(0,1fr) minmax(350px,.95fr); grid-template-areas: "hero join" "rooms rooms" "suggestions suggestions"; gap: 16px; padding: 28px 0 18px; }
+  .hero-copy { grid-area: hero; text-align: right; align-self: center; padding: 12px 0; }
+  .hero-copy .eyebrow { justify-content: flex-start; }
+  .hero-copy h1 { font-size: 39px; }
+  .join-card { grid-area: join; width: 100%; padding: 22px; }
+  .public-rooms-panel { grid-area: rooms; width: 100%; margin: 0; }
+  .suggestion-card { grid-area: suggestions; width: 100%; margin: 0; }
+}
+@media (max-width: 850px) {
+  .home { display: flex; flex-direction: column; gap: 22px; }
+  .hero-copy { text-align: center; }
+  .hero-copy .eyebrow { justify-content: center; }
+  .public-rooms-panel, .suggestion-card { width: 100%; }
+}
