@@ -23,6 +23,8 @@ let personalVolume = 1;
 let activeRoom = null;
 let intentionalLeave = false;
 let joining = false;
+let pendingRoomRequests = new Map();
+let publicRoomsRefreshBusy = false;
 
 const audio = $("audio");
 
@@ -82,6 +84,7 @@ function updateLeaderUI() {
 function renderMembers() {
   $("members").replaceChildren();
   $("memberCount").textContent = `${members.length} نفر`;
+  renderRoomJoinRequests();
 
   members.forEach(member => {
     const card = document.createElement("div");
@@ -574,6 +577,8 @@ socket.on("room-state", state => {
   const previousLeader = leaderId;
   members = state.members || [];
   leaderId = state.leaderId;
+  if (state.name) $("roomTitle").textContent = state.name;
+  $("roomPrivacyLabel").textContent = state.isPublic ? "• عمومی" : "• خصوصی";
   musicState = state.music || null;
 
   renderMembers();
@@ -589,6 +594,15 @@ socket.on("room-state", state => {
   }
 });
 
+socket.on("public-rooms", rooms => renderPublicRooms(rooms));
+socket.on("room-join-request", data => {
+  if (!data?.requester?.id || !isLeader() || data.code !== roomCode) return;
+  pendingRoomRequests.set(data.requester.id, data.requester);
+  renderRoomJoinRequests();
+  toast(`درخواست ورود از ${data.requester.name} دریافت شد.`);
+});
+socket.on("room-request-approved", () => toast("درخواست ورودت تأیید شد؛ در حال ورود..."));
+socket.on("room-request-rejected", () => toast("درخواست ورودت توسط لیدر رد شد."));
 socket.on("peer-left", ({ id }) => closePeer(id));
 socket.on("room-notice", data => { if (data?.text) toast(data.text); });
 socket.on("room-kicked", data => {
@@ -706,7 +720,7 @@ async function startRoom(action) {
     }
 
     const payload = action === "create"
-      ? { name }
+      ? { name, roomName: $("roomName").value.trim(), isPublic: $("publicRoom").checked }
       : { code: $("roomCode").value.trim().toUpperCase(), name };
 
     const eventName = action === "create" ? "create-room" : "join-room";
@@ -725,6 +739,8 @@ async function startRoom(action) {
 
     intentionalLeave = false;
     activeRoom = { code: result.code, name };
+    pendingRoomRequests.clear();
+    renderRoomJoinRequests();
   } catch (error) {
     showError("homeError", error.message || "اتصال انجام نشد.");
   } finally {
@@ -734,6 +750,114 @@ async function startRoom(action) {
 
 $("createBtn").onclick = () => startRoom("create");
 $("joinBtn").onclick = () => startRoom("join");
+
+function renderPublicRooms(rooms) {
+  const host = $("publicRoomsList");
+  if (!host) return;
+  host.replaceChildren();
+  if (!Array.isArray(rooms) || rooms.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "public-rooms-empty";
+    empty.textContent = "فعلاً اتاق عمومی فعالی وجود ندارد.";
+    host.append(empty);
+    return;
+  }
+  rooms.forEach(room => {
+    const card = document.createElement("article");
+    card.className = "public-room-card";
+    const info = document.createElement("div");
+    const title = document.createElement("b");
+    title.textContent = room.name || "اتاق عمومی";
+    const meta = document.createElement("small");
+    meta.textContent = `${room.memberCount} از ${room.capacity} نفر • عمومی`;
+    info.append(title, meta);
+    const request = document.createElement("button");
+    request.type = "button";
+    request.className = "secondary small";
+    request.textContent = "درخواست ورود";
+    request.onclick = () => requestPublicRoom(room.code, request);
+    card.append(info, request);
+    host.append(card);
+  });
+}
+
+async function refreshPublicRooms() {
+  if (publicRoomsRefreshBusy || !socket.connected) return;
+  publicRoomsRefreshBusy = true;
+  try {
+    socket.emit("get-public-rooms", result => {
+      if (result?.ok) renderPublicRooms(result.rooms);
+      publicRoomsRefreshBusy = false;
+    });
+    setTimeout(() => { publicRoomsRefreshBusy = false; }, 5000);
+  } catch {
+    publicRoomsRefreshBusy = false;
+  }
+}
+
+async function requestPublicRoom(code, button) {
+  const name = $("username").value.trim();
+  if (!name) {
+    showError("homeError", "برای درخواست ورود، اول نام نمایشی را بنویس.");
+    $("username").focus();
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "در حال ارسال...";
+  try {
+    if (!socket.connected) await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("اتصال به سرور برقرار نشد.")), 8000);
+      socket.once("connect", () => { clearTimeout(timeout); resolve(); });
+      socket.connect();
+    });
+    const result = await new Promise(resolve => socket.emit("request-room-join", { code, name }, resolve));
+    toast(result?.message || result?.error || "ارسال درخواست انجام نشد.");
+    button.textContent = result?.ok ? "درخواست ارسال شد" : "تلاش دوباره";
+    if (!result?.ok) button.disabled = false;
+  } catch (error) {
+    toast(error.message || "ارسال درخواست انجام نشد.");
+    button.disabled = false;
+    button.textContent = "درخواست ورود";
+  }
+}
+
+function renderRoomJoinRequests() {
+  const panel = $("roomJoinRequests");
+  const list = $("roomJoinRequestsList");
+  if (!panel || !list) return;
+  panel.classList.toggle("hidden", !isLeader() || pendingRoomRequests.size === 0);
+  list.replaceChildren();
+  pendingRoomRequests.forEach(requester => {
+    const row = document.createElement("div");
+    row.className = "room-join-request-item";
+    const label = document.createElement("span");
+    label.textContent = requester.name;
+    const approve = document.createElement("button");
+    approve.type = "button"; approve.className = "request-approve"; approve.textContent = "تأیید";
+    const reject = document.createElement("button");
+    reject.type = "button"; reject.className = "request-reject"; reject.textContent = "رد";
+    const respond = (accepted, button) => {
+      approve.disabled = reject.disabled = true;
+      socket.emit("respond-room-join", { code: roomCode, targetId: requester.id, approve: accepted }, result => {
+        if (result?.ok) {
+          pendingRoomRequests.delete(requester.id);
+          renderRoomJoinRequests();
+        } else {
+          approve.disabled = reject.disabled = false;
+          toast(result?.error || "بررسی درخواست انجام نشد.");
+        }
+      });
+    };
+    approve.onclick = () => respond(true, approve);
+    reject.onclick = () => respond(false, reject);
+    row.append(label, approve, reject);
+    list.append(row);
+  });
+}
+
+$("refreshPublicRooms")?.addEventListener("click", refreshPublicRooms);
+refreshPublicRooms();
+setInterval(refreshPublicRooms, 7000);
 
 $("roomCode").addEventListener("input", () => {
   $("roomCode").value = $("roomCode").value.toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, "").slice(0, 5);
