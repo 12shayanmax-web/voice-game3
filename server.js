@@ -16,7 +16,7 @@ const io = new Server(server, {
 });
 
 const PORT = Number(process.env.PORT) || 3000;
-const MAX_ROOM_MEMBERS = 5;
+const MAX_ROOM_MEMBERS = 10;
 const MAX_CHAT_LENGTH = 500;
 const uploadDir = path.join(__dirname, "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -521,6 +521,11 @@ function leaveCurrent(socket) {
 }
 
 function joinRoom(socket, code, name, reply) {
+  if (!socket.data.accountProfile) {
+    reply?.({ ok: false, error: "برای ورود به روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو." });
+    return;
+  }
+
   const room = rooms.get(code);
   if (!room) {
     reply?.({ ok: false, error: "این کد روم وجود ندارد." });
@@ -609,6 +614,9 @@ io.on("connection", socket => {
     if (!allowEvent(socket, "room", 4, 60000)) {
       return reply?.({ ok: false, error: "کمی صبر کن و دوباره تلاش کن." });
     }
+    if (!socket.data.accountProfile) {
+      return reply?.({ ok: false, error: "برای ساخت روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو." });
+    }
 
     const wantsPublicRoom = payload.isPublic !== false;
     if (!wantsPublicRoom && !isValidAdminCode(payload.adminCode)) {
@@ -657,6 +665,9 @@ io.on("connection", socket => {
   socket.on("request-room-join", (payload = {}, reply) => {
     if (!allowEvent(socket, "room-request", 3, 60000)) {
       return reply?.({ ok: false, error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+    }
+    if (!socket.data.accountProfile) {
+      return reply?.({ ok: false, error: "برای درخواست ورود به روم، ابتدا وارد حساب کاربری‌ات شو." });
     }
     const code = String(payload.code || "").trim().toUpperCase();
     const room = rooms.get(code);
