@@ -533,3 +533,32 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .account-avatar-select { color:var(--text); background:rgba(5,19,34,.78); border:1px solid var(--line-strong); border-radius:10px; padding:10px; font:inherit; font-size:11px; }
 #username[readonly] { opacity:.82; border-color:rgba(87,174,225,.3); }
 @media(max-width:420px) { .account-signed-in { flex-wrap:wrap; } .account-signed-in button { width:100%; } }
+
+/* Animal profile avatars and owner identity */
+.animal-avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:7px 0 12px; }
+.animal-avatar-option { position:relative; display:grid; justify-items:center; gap:5px; padding:8px 4px; border:1px solid var(--line-strong); border-radius:12px; background:rgba(5,18,32,.55); cursor:pointer; color:var(--muted)!important; font-size:9px!important; }
+.animal-avatar-option input { position:absolute; opacity:0; pointer-events:none; }
+.animal-avatar-option img { width:48px; height:48px; object-fit:contain; transition:transform .18s ease; }
+.animal-avatar-option:has(input:checked) { border-color:#64c8ff; background:rgba(38,139,205,.18); color:#e7f5ff!important; box-shadow:0 0 0 2px rgba(72,174,238,.12); }
+.animal-avatar-option:has(input:checked) img { transform:translateY(-2px) scale(1.06); }
+.animal-avatar-option:focus-within { outline:2px solid #65c6ff; outline-offset:2px; }
+.owner-activation-wrap { display:grid; gap:6px; margin-top:8px; padding:11px; border:1px dashed rgba(255,195,112,.32); border-radius:11px; background:rgba(138,93,33,.08); }
+.owner-activation-wrap small { line-height:1.7; }
+.owner-activation-wrap input { width:100%; min-width:0; padding:10px 12px; border:1px solid var(--line-strong); border-radius:9px; color:var(--text); background:rgba(4,16,29,.8); font:inherit; }
+.account-admin-badge { display:flex; align-items:center; gap:5px; padding:6px 8px; border:1px solid rgba(255,202,111,.34); border-radius:10px; color:#ffe0a6; background:rgba(154,105,38,.14); font-size:9px; }
+.account-admin-badge img { width:26px; height:26px; object-fit:contain; }
+.account-admin-panel { margin:18px 0 22px; padding:19px; border:1px solid rgba(255,196,104,.28); border-radius:18px; background:linear-gradient(145deg,rgba(49,39,29,.55),rgba(14,32,49,.92)); }
+.account-admin-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.account-admin-heading h2 { margin:5px 0; color:var(--text); font-size:18px; }
+.account-admin-heading p { margin:4px 0; color:var(--muted); font-size:10px; }
+.account-admin-heading>img { width:62px; height:62px; object-fit:contain; }
+.account-admin-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 8px; color:#d5e8fa; font-size:11px; }
+.account-users-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:9px; margin-top:12px; }
+.account-user-card { display:flex; align-items:center; gap:9px; min-width:0; padding:10px; border:1px solid var(--line); border-radius:12px; background:rgba(5,20,35,.58); }
+.account-user-card>img:first-child { width:38px; height:38px; flex:0 0 38px; object-fit:contain; border-radius:10px; background:rgba(255,255,255,.04); }
+.account-user-card>b { min-width:0; flex:1; color:var(--text); font-size:11px; overflow-wrap:anywhere; }
+.user-admin-mark { width:22px; height:22px; object-fit:contain; }
+.user-role-admin,.user-role-member { flex:0 0 auto; padding:4px 6px; border-radius:7px; font-size:8px; }
+.user-role-admin { color:#ffe0a6; border:1px solid rgba(255,202,111,.3); background:rgba(154,105,38,.13); }
+.user-role-member { color:#b9d8f3; border:1px solid rgba(106,174,229,.2); background:rgba(48,106,153,.13); }
+@media(max-width:480px) { .animal-avatar-option img { width:40px;height:40px; } .account-admin-panel { padding:14px; } .account-admin-heading>img { width:48px;height:48px; } }
