@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-10">
+  <link rel="stylesheet" href="/style.css?v=20261205-11">
 </head>
 <body>
   <div id="splash" class="splash"><div class="splash-mark">♫</div><strong>VOICE GAME</strong><span>ساخته شده توسط شایان</span></div>
@@ -62,13 +62,19 @@
                 <label for="accountUsername">نام کاربری یکتا</label>
                 <input id="accountUsername" maxlength="24" minlength="3" placeholder="مثلاً Shayan_ZP" autocomplete="username">
                 <small>۳ تا ۲۴ نویسه؛ بدون فاصله</small>
-                <label for="accountAvatarSelect">انتخاب آواتار</label>
-                <select id="accountAvatarSelect" class="account-avatar-select">
-                  <option value="avatar_01">آواتار آبی</option>
-                  <option value="avatar_02">آواتار بنفش</option>
-                  <option value="avatar_03">آواتار سبز</option>
-                  <option value="avatar_04">آواتار نارنجی</option>
-                </select>
+                <label for="accountAvatarSelect">انتخاب حیوان پروفایل</label>
+                <div class="animal-avatar-grid">
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_01" checked><img src="/avatars/avatar_01.svg" alt="گربه"><span>گربه</span></label>
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_02"><img src="/avatars/avatar_02.svg" alt="روباه"><span>روباه</span></label>
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_03"><img src="/avatars/avatar_03.svg" alt="پاندا"><span>پاندا</span></label>
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_04"><img src="/avatars/avatar_04.svg" alt="گرگ"><span>گرگ</span></label>
+                </div>
+                <input id="accountAvatarSelect" type="hidden" value="avatar_01">
+                <div id="ownerActivationWrap" class="owner-activation-wrap">
+                  <label for="ownerActivationCode">رمز فعال‌سازی مدیریت (اختیاری)</label>
+                  <input id="ownerActivationCode" type="password" maxlength="128" placeholder="فقط در صورت داشتن رمز مدیریت" autocomplete="off">
+                  <small>با واردکردن رمز صحیح، نشان اختصاصی مدیریت به حساب متصل می‌شود.</small>
+                </div>
               </div>
               <label for="accountEmail">ایمیل</label>
               <input id="accountEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required>
@@ -81,6 +87,7 @@
           <div id="accountSignedIn" class="account-signed-in hidden">
             <img class="account-avatar" id="accountAvatar" src="/avatars/avatar_01.svg" alt="آواتار حساب">
             <div class="account-user-meta"><strong id="accountGreeting">کاربر</strong><small id="accountEmailLabel"></small><span>حساب متصل است</span></div>
+            <div id="accountAdminBadge" class="account-admin-badge hidden"><img src="/avatars/admin.svg" alt="نشان اختصاصی مدیریت"><b>مدیریت</b></div>
             <button id="accountLogout" class="secondary small" type="button">خروج از حساب</button>
           </div>
         </section>
@@ -131,6 +138,12 @@
           <div id="suggestionAdminControls" class="hidden"><button id="toggleSuggestionsBtn" class="secondary" type="button">بستن ارسال پیام‌ها</button></div>
           <p id="suggestionAdminStatus" class="suggestion-status" role="status"></p><div id="suggestionList" class="suggestion-list"></div>
         </div>
+      </section>
+      <section id="accountAdminPanel" class="account-admin-panel hidden" aria-labelledby="accountAdminTitle">
+        <div class="account-admin-heading"><div><span class="eyebrow">OWNER CONSOLE</span><h2 id="accountAdminTitle">مدیریت کاربران</h2><p>فهرست پروفایل‌های ثبت‌شده در Voice Game</p></div><img src="/avatars/admin.svg" alt="نشان مدیریت"></div>
+        <div class="account-admin-toolbar"><span id="accountAdminCount">فهرست کاربران</span><button id="refreshAccountUsers" class="secondary small" type="button">به‌روزرسانی</button></div>
+        <p id="accountAdminStatus" class="suggestion-status" role="status" aria-live="polite"></p>
+        <div id="accountUsersList" class="account-users-list"></div>
       </section>
       <div class="home-footnote">
         <span>🔒</span> اتاق‌ها با کد دعوت ساخته می‌شن؛ کد رو فقط با دوستات به اشتراک بذار.
@@ -228,6 +241,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-12"></script>
+  <script src="/app.js?v=20261205-13"></script>
 </body>
 </html>
