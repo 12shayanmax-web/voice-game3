@@ -892,3 +892,7 @@ if (socket.connected) {
   if (dot) dot.className = "connected";
   if ($("connectionStatus")) $("connectionStatus").textContent = "متصل به سرور";
 }
+
+
+// Video calling is intentionally marked as coming soon until its WebRTC video path is implemented and tested.
+$("videoComingSoon")?.addEventListener("click", () => toast("تماس تصویری به‌زودی اضافه می‌شود."));
