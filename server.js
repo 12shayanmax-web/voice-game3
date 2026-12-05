@@ -876,8 +876,9 @@ app.post("/api/music/:code", (req, res) => {
 });
 
 
-// Community suggestions are stored in Fikaro. The open/closed flag remains
-// in memory until a dedicated settings table is added to the project schema.
+// Community suggestions use Fikaro as the durable store, with an in-memory
+// fallback so the community page remains usable during a temporary DB outage.
+const fallbackPublicSuggestions = [];
 let suggestionsEnabled = true;
 
 function checkSuggestionAdmin(req, res) {
@@ -930,7 +931,12 @@ app.get("/api/suggestions", async (_req,res) => {
     const suggestions = await listStoredSuggestions(100);
     res.json({suggestions: suggestions.reverse(), enabled:suggestionsEnabled});
   } catch (error) {
-    suggestionDbError(res,error);
+    console.warn("Fikaro suggestions unavailable; serving in-memory fallback.");
+    res.json({
+      suggestions: fallbackPublicSuggestions.slice(-100),
+      enabled: suggestionsEnabled,
+      storage: "memory"
+    });
   }
 });
 
@@ -967,7 +973,12 @@ app.post("/api/suggestions", async (req,res) => {
     recent.push(now); suggestionRateLimits.set(key,recent);
     res.status(201).json({ok:true,suggestion:item});
   } catch (error) {
-    suggestionDbError(res,error);
+    console.warn("Fikaro suggestion write failed; keeping this message in memory.");
+    const item = {id:crypto.randomUUID(), name, message, createdAt:now};
+    fallbackPublicSuggestions.push(item);
+    if (fallbackPublicSuggestions.length > 200) fallbackPublicSuggestions.shift();
+    recent.push(now); suggestionRateLimits.set(key,recent);
+    res.status(201).json({ok:true,suggestion:item,storage:"memory"});
   }
 });
 
@@ -978,7 +989,8 @@ app.get("/api/admin/suggestions", async (req,res)=>{
     const suggestions = await listStoredSuggestions(100);
     res.json({suggestions,enabled:suggestionsEnabled});
   } catch (error) {
-    suggestionDbError(res,error);
+    console.warn("Fikaro admin suggestions unavailable; serving in-memory fallback.");
+    res.json({suggestions:[...fallbackPublicSuggestions].reverse(),enabled:suggestionsEnabled,storage:"memory"});
   }
 });
 
@@ -993,12 +1005,18 @@ app.delete("/api/admin/suggestions/:id",async (req,res)=>{
   if(!checkSuggestionAdmin(req,res)) return;
   const id=String(req.params.id||"");
   if(!id) return res.status(400).json({error:"شناسه پیام معتبر نیست."});
+  const fallbackIndex = fallbackPublicSuggestions.findIndex(item => item.id === id);
+  if (fallbackIndex >= 0) {
+    fallbackPublicSuggestions.splice(fallbackIndex,1);
+    return res.json({ok:true});
+  }
   try {
     await fikaroRequest("/suggestion/" + encodeURIComponent(id), {method:"DELETE"});
     res.json({ok:true});
   } catch (error) {
     if (Number(error?.status) === 404) return res.status(404).json({error:"این پیام پیدا نشد."});
-    suggestionDbError(res,error);
+    console.warn("Fikaro delete unavailable; no database record was changed.");
+    return res.status(503).json({error:"حذف پیام از دیتابیس فعلاً انجام نشد. کمی بعد دوباره تلاش کن."});
   }
 });
 
