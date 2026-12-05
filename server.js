@@ -154,6 +154,9 @@ function leaveCurrent(socket) {
       room.roles.set(room.leaderId, "leader");
       io.to(room.leaderId).emit("leader-changed");
       io.to(code).emit("room-notice", { text: "مدیریت اتاق به عضو دیگری منتقل شد." });
+      for (const request of room.requests?.values() || []) {
+        io.to(room.leaderId).emit("room-join-request", { code, requester: { id: request.id, name: request.name } });
+      }
     }
   }
 
