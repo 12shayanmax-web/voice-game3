@@ -123,9 +123,25 @@ function renderAccount(account) {
   const communityName = $("suggestionName");
   if (communityName) {
     communityName.readOnly = !!currentAccount;
-    communityName.placeholder = currentAccount ? "نام کاربری حساب" : "نام نمایشی (اختیاری)";
+    communityName.placeholder = currentAccount ? "نام کاربری حساب" : "ابتدا وارد حساب شو";
     communityName.value = currentAccount ? (currentAccount.profile?.username || "") : "";
     communityName.title = currentAccount ? "نام حساب تأییدشده قابل تغییر نیست." : "";
+  }
+  if (suggestionForm) {
+    const submitButton = suggestionForm.querySelector('button[type="submit"]');
+    const blocked = !currentAccount || !suggestionChatEnabled;
+    if (submitButton) submitButton.disabled = blocked;
+    $("suggestionInput").disabled = blocked;
+    if (communityName) communityName.disabled = !currentAccount;
+    if (!currentAccount) {
+      suggestionStatus.textContent = "برای ثبت پیشنهاد، ابتدا وارد حساب کاربری‌ات شو یا ثبت‌نام کن.";
+      suggestionStatus.style.color = "#ffb86b";
+    } else if (!suggestionChatEnabled) {
+      suggestionStatus.textContent = "ارسال پیشنهاد فعلاً توسط مدیر بسته شده است.";
+    } else {
+      suggestionStatus.textContent = "حساب شما آماده ثبت پیشنهاد است.";
+      suggestionStatus.style.color = "";
+    }
   }
 
   const nextAccountId = currentAccount?.user?.id || "";
@@ -1328,12 +1344,15 @@ function renderPublicSuggestions(items){
 async function refreshPublicSuggestions(){
   if(suggestionPollBusy)return;suggestionPollBusy=true;
   try{const r=await fetch("/api/suggestions",{cache:"no-store"});if(!r.ok)return;const d=await r.json();suggestionChatEnabled=d.enabled!==false;renderPublicSuggestions(Array.isArray(d.suggestions)?d.suggestions:[]);
-    if(suggestionForm){suggestionForm.querySelector('button[type="submit"]').disabled=!suggestionChatEnabled;$("suggestionInput").disabled=!suggestionChatEnabled;$("suggestionName").disabled=!suggestionChatEnabled;if(!suggestionChatEnabled)suggestionStatus.textContent="ارسال پیام فعلاً توسط مدیر بسته شده است.";}
+    if(suggestionForm){const blocked=!currentAccount||!suggestionChatEnabled;suggestionForm.querySelector('button[type="submit"]').disabled=blocked;$("suggestionInput").disabled=blocked;$("suggestionName").disabled=!currentAccount;if(!currentAccount)suggestionStatus.textContent="برای ثبت پیشنهاد، ابتدا وارد حساب کاربری‌ات شو یا ثبت‌نام کن.";else if(!suggestionChatEnabled)suggestionStatus.textContent="ارسال پیام فعلاً توسط مدیر بسته شده است.";}
   }catch(e){console.warn("Chat refresh failed:",e);}finally{suggestionPollBusy=false;}
 }
 refreshPublicSuggestions();setInterval(refreshPublicSuggestions,4000);
 if(suggestionForm)suggestionForm.addEventListener("submit",async e=>{
-  e.preventDefault();const field=$("suggestionInput"),message=field.value.trim();
+  e.preventDefault();
+  if(!currentAccount){suggestionStatus.textContent="برای ثبت پیشنهاد، ابتدا وارد حساب کاربری‌ات شو یا ثبت‌نام کن.";suggestionStatus.style.color="#ffb86b";return;}
+  if(!suggestionChatEnabled)return;
+  const field=$("suggestionInput"),message=field.value.trim();
   if(message.length<2){suggestionStatus.textContent="لطفاً پیام کامل‌تری بنویس.";suggestionStatus.style.color="#ff91a1";return;}
   const submit=suggestionForm.querySelector('button[type="submit"]');submit.disabled=true;suggestionStatus.textContent="در حال ارسال...";
   try{const r=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,name:$("suggestionName").value.trim()||$("username").value.trim()||"کاربر",website:$("suggestionWebsite")?.value||""})});const d=await r.json();if(!r.ok)throw new Error(d.error||"ارسال پیام انجام نشد.");field.value="";suggestionStatus.textContent="پیامت ارسال شد.";suggestionStatus.style.color="#55dfbd";lastSuggestionSignature="";await refreshPublicSuggestions();}
