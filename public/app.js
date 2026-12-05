@@ -746,22 +746,39 @@ $("musicFile").onchange = async event => {
   const form = new FormData();
   form.append("music", file);
 
+  const progress = $("uploadProgress");
+  const progressText = $("uploadProgressText");
+  progress?.classList.remove("hidden");
+  if (progress) progress.value = 0;
+  if (progressText) progressText.textContent = "در حال آماده‌سازی: " + file.name + " • " + (file.size / 1024 / 1024).toFixed(2) + " MB";
   try {
-    const response = await fetch(`/api/music/${encodeURIComponent(roomCode)}`, {
-      method: "POST",
-      headers: {
-        "x-socket-id": selfId,
-        "x-upload-token": uploadToken
-      },
-      body: form
+    const data = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/music/" + encodeURIComponent(roomCode));
+      xhr.setRequestHeader("x-socket-id", selfId);
+      xhr.setRequestHeader("x-upload-token", uploadToken);
+      xhr.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.round(event.loaded / event.total * 100);
+        if (progress) progress.value = percent;
+        if (progressText) progressText.textContent = "آپلود " + percent + "% • " + file.name;
+      };
+      xhr.onload = () => {
+        let body = {};
+        try { body = JSON.parse(xhr.responseText || "{}"); } catch {}
+        if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(body.error || "آپلود ناموفق بود."));
+        resolve(body);
+      };
+      xhr.onerror = () => reject(new Error("ارتباط هنگام آپلود قطع شد."));
+      xhr.onabort = () => reject(new Error("آپلود لغو شد."));
+      xhr.send(form);
     });
-
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "آپلود ناموفق بود.");
-
+    if (progress) progress.value = 100;
+    if (progressText) progressText.textContent = "آپلود کامل شد: " + file.name;
     toast("آهنگ آپلود شد.");
     loadMusic(data.music);
   } catch (error) {
+    if (progressText) progressText.textContent = "آپلود ناموفق بود.";
     showError("musicError", error.message || "آپلود ناموفق بود.");
   } finally {
     event.target.value = "";
