@@ -96,7 +96,8 @@ function publicMembers(room) {
     id: member.id,
     name: member.name,
     isLeader: member.id === room.leaderId,
-    role: member.id === room.leaderId ? "leader" : (room.roles?.get(member.id) || "member")
+    role: member.id === room.leaderId ? "leader" : (room.roles?.get(member.id) || "member"),
+    micLocked: !!room.micLocks?.get(member.id)
   }));
 }
 
@@ -144,6 +145,7 @@ function leaveCurrent(socket) {
   const leavingName = room.members.get(socket.id)?.name || "یک کاربر";
   room.members.delete(socket.id);
   room.roles?.delete(socket.id);
+  room.micLocks?.delete(socket.id);
   socket.to(code).emit("peer-left", { id: socket.id });
   io.to(code).emit("room-notice", { text: `${leavingName} از اتاق خارج شد.` });
 
@@ -270,6 +272,7 @@ io.on("connection", socket => {
       members: new Map(),
       roles: new Map([[socket.id, "leader"]]),
       requests: new Map(),
+      micLocks: new Map(),
       leaderId: socket.id,
       music: null
     });
@@ -351,6 +354,21 @@ io.on("connection", socket => {
     target.emit("room-kicked", { message: "لیدر شما را از اتاق خارج کرد." });
     leaveCurrent(target);
     reply?.({ ok: true });
+  });
+
+  socket.on("leader-set-mic-lock", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    const targetId = String(payload.targetId || "");
+    if (!room || room.leaderId !== socket.id || !room.members.has(targetId) || targetId === socket.id || typeof payload.locked !== "boolean") {
+      return reply?.({ ok: false, error: "فقط لیدر می‌تواند میکروفون اعضای دیگر را مدیریت کند." });
+    }
+    room.micLocks ||= new Map();
+    if (payload.locked) room.micLocks.set(targetId, true);
+    else room.micLocks.delete(targetId);
+    io.to(targetId).emit("member-mic-lock", { locked: payload.locked });
+    sendRoomState(code);
+    reply?.({ ok: true, locked: payload.locked });
   });
 
   socket.on("set-member-role", (payload = {}, reply) => {
