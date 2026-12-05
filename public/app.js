@@ -26,6 +26,8 @@ let joining = false;
 let pendingRoomRequests = new Map();
 let publicRoomsRefreshBusy = false;
 let roomAdminCode = "";
+let micLocked = false;
+const deafenedMemberIds = new Set();
 
 const audio = $("audio");
 
@@ -132,7 +134,29 @@ function renderMembers() {
           if (!result?.ok) { kick.disabled = false; toast(result?.error || "اخراج انجام نشد."); }
         });
       };
-      actions.append(select,kick); card.append(actions);
+      const micLock = document.createElement("button");
+      micLock.type = "button"; micLock.className = "member-audio-control";
+      micLock.textContent = member.micLocked ? "بازکردن میکروفون" : "قطع میکروفون";
+      micLock.onclick = () => {
+        micLock.disabled = true;
+        socket.emit("leader-set-mic-lock", { targetId: member.id, locked: !member.micLocked }, result => {
+          micLock.disabled = false;
+          if (!result?.ok) toast(result?.error || "تغییر وضعیت میکروفون انجام نشد.");
+        });
+      };
+      const deafen = document.createElement("button");
+      deafen.type = "button"; deafen.className = "member-audio-control";
+      deafen.textContent = deafenedMemberIds.has(member.id) ? "وصل‌کردن صدای عضو" : "ناشنوا کردن";
+      deafen.setAttribute("aria-pressed", String(deafenedMemberIds.has(member.id)));
+      deafen.onclick = () => {
+        if (deafenedMemberIds.has(member.id)) deafenedMemberIds.delete(member.id);
+        else deafenedMemberIds.add(member.id);
+        const remoteAudio = document.getElementById("audio-" + member.id);
+        if (remoteAudio) remoteAudio.muted = deafenedMemberIds.has(member.id);
+        deafen.textContent = deafenedMemberIds.has(member.id) ? "وصل‌کردن صدای عضو" : "ناشنوا کردن";
+        deafen.setAttribute("aria-pressed", String(deafenedMemberIds.has(member.id)));
+      };
+      actions.append(select, micLock, deafen, kick); card.append(actions);
     }
     $("members").append(card);
   });
@@ -220,6 +244,7 @@ async function prepareMicrophone() {
     const track = micStream.getAudioTracks()[0];
     if (track) {
       track.contentHint = "speech";
+      track.enabled = !micLocked;
       micOn = track.enabled;
     } else {
       throw new Error("No audio track");
@@ -410,6 +435,7 @@ function connectPeer(id) {
       remote.setAttribute("aria-label", "صدای عضو اتاق");
       document.body.append(remote);
     }
+    remote.muted = deafenedMemberIds.has(id);
 
     const stream = event.streams?.[0];
     if (stream) {
@@ -583,6 +609,10 @@ socket.on("room-state", state => {
   if (state.name) $("roomTitle").textContent = state.name;
   $("roomPrivacyLabel").textContent = state.isPublic ? "• عمومی" : "• خصوصی";
   musicState = state.music || null;
+  micLocked = !!members.find(member => member.id === selfId)?.micLocked;
+  if (micStream) micStream.getAudioTracks().forEach(track => { track.enabled = !micLocked && micOn; });
+  $("micBtn").disabled = micLocked;
+  if (micLocked) { micOn = false; $("micBtn").innerHTML = "🔒 <span>میکروفون توسط لیدر بسته شده</span>"; }
 
   renderMembers();
   reconcilePeers();
@@ -608,6 +638,15 @@ socket.on("room-request-approved", () => toast("درخواست ورودت تأی
 socket.on("room-request-rejected", () => toast("درخواست ورودت توسط لیدر رد شد."));
 socket.on("peer-left", ({ id }) => closePeer(id));
 socket.on("room-notice", data => { if (data?.text) toast(data.text); });
+socket.on("member-mic-lock", data => {
+  micLocked = data?.locked === true;
+  if (micLocked) micOn = false;
+  if (micStream) micStream.getAudioTracks().forEach(track => { track.enabled = !micLocked && micOn; });
+  $("micBtn").disabled = micLocked;
+  $("micBtn").innerHTML = micLocked ? "🔒 <span>میکروفون توسط لیدر بسته شده</span>" : (micOn ? "🎙️ <span>میکروفون روشن</span>" : "🔇 <span>میکروفون خاموش</span>");
+  toast(micLocked ? "لیدر میکروفونت را بست." : "لیدر اجازهٔ استفاده از میکروفون را باز کرد.");
+});
+
 socket.on("room-kicked", data => {
   intentionalLeave = true;
   activeRoom = null;
@@ -922,6 +961,7 @@ $("copyInvite").onclick = async () => {
 };
 
 $("micBtn").onclick = async () => {
+  if (micLocked) { toast("میکروفونت فعلاً توسط لیدر بسته شده است."); return; }
   if (!micStream) {
     const ready = await prepareMicrophone();
     if (!ready) return;
@@ -948,6 +988,8 @@ function cleanupLocalMedia() {
   }
 
   micOn = false;
+  micLocked = false;
+  deafenedMemberIds.clear();
   uploadToken = null;
 }
 
