@@ -454,7 +454,8 @@ function joinRoom(socket, code, name, reply) {
     return;
   }
 
-  const cleanName = sanitizeDisplayName(name);
+  const accountName = socket.data.accountProfile?.display_name;
+  const cleanName = sanitizeDisplayName(accountName || name);
   if (!cleanName) {
     reply?.({ ok: false, error: "وارد کردن نام نمایشی الزامی است." });
     return;
@@ -508,6 +509,9 @@ function isValidAdminCode(suppliedValue) {
 }
 
 io.on("connection", socket => {
+  const sessionId = readAuthCookie({ headers: socket.handshake.headers });
+  const accountSession = sessionId ? authSessions.get(sessionId) : null;
+  socket.data.accountProfile = accountSession?.profile || null;
   socket.data.rateLimits = {};
 
   socket.on("verify-room-admin", (payload = {}, reply) => {
@@ -528,7 +532,7 @@ io.on("connection", socket => {
     }
 
     let code;
-    const requestedName = sanitizeDisplayName(payload.name);
+    const requestedName = sanitizeDisplayName(socket.data.accountProfile?.display_name || payload.name);
     if (!requestedName) return reply?.({ ok: false, error: "وارد کردن نام نمایشی الزامی است." });
     do { code = makeCode(); } while (rooms.has(code));
 
@@ -572,7 +576,7 @@ io.on("connection", socket => {
     }
     const code = String(payload.code || "").trim().toUpperCase();
     const room = rooms.get(code);
-    const requesterName = sanitizeDisplayName(payload.name);
+    const requesterName = sanitizeDisplayName(socket.data.accountProfile?.display_name || payload.name);
     if (!room || !room.isPublic) return reply?.({ ok: false, error: "این اتاق عمومی در دسترس نیست." });
     if (!requesterName) return reply?.({ ok: false, error: "نام نمایشی الزامی است." });
     if (room.members.size >= MAX_ROOM_MEMBERS) return reply?.({ ok: false, error: "ظرفیت این اتاق تکمیل شده است." });
@@ -802,7 +806,10 @@ app.post("/api/suggestions", (req,res) => {
   if(recent.length>=4){suggestionRateLimits.set(key,recent);return res.status(429).json({error:"در هر ساعت حداکثر ۴ پیام می‌توانی بفرستی."});}
   if(recent.length && now-recent[recent.length-1]<10000) return res.status(429).json({error:"برای ارسال پیام بعدی کمی صبر کن."});
   const message=String(req.body?.message||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").trim().slice(0,500);
-  const name=String(req.body?.name||"کاربر").replace(/[\u0000-\u001F\u007F]/g,"").trim().slice(0,24)||"کاربر";
+  const sessionId=readAuthCookie(req);
+  const accountSession=sessionId?authSessions.get(sessionId):null;
+  const verifiedName=accountSession?.profile?.display_name;
+  const name=verifiedName?sanitizeDisplayName(verifiedName):(String(req.body?.name||"کاربر").replace(/[\u0000-\u001F\u007F]/g,"").trim().slice(0,24)||"کاربر");
   if(message.length<2) return res.status(400).json({error:"پیامت خیلی کوتاه است."});
   if(publicSuggestions.some(x=>x.message===message && now-x.createdAt<60000)) return res.status(409).json({error:"این پیام همین تازگی ارسال شده است."});
   const item={id:crypto.randomUUID(),name,message,createdAt:now};
