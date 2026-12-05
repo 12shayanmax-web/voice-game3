@@ -1308,3 +1308,54 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .owner-activation-wrap { border-color: rgba(214,255,87,.16); }
 .room-join-requests { border-color: rgba(214,255,87,.18); background: rgba(214,255,87,.035); }
 .upload-progress { accent-color: var(--acid); }
+
+
+/* Homepage composition: centered launch hero + focused join workspace */
+.home {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 30px;
+  padding-top: 68px;
+}
+.hero-copy {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 0 4px;
+  text-align: center;
+}
+.hero-copy .eyebrow { justify-content: center; }
+.hero-copy h1 {
+  max-width: 900px;
+  margin: 18px auto 12px;
+  font-size: clamp(43px, 5.8vw, 72px);
+}
+.hero-description { max-width: 680px; margin: 0 auto; }
+.hero-highlights { justify-content: center; }
+.highlight { min-width: 175px; text-align: right; }
+.join-card {
+  width: min(100%, 760px);
+  align-self: center;
+  padding: 30px clamp(22px, 4vw, 42px);
+}
+.card-orb { position: absolute; top: 28px; left: 30px; margin: 0; }
+.card-heading { text-align: center; padding: 2px 48px 0; }
+.card-heading .eyebrow { display: block; }
+.card-heading h2 { font-size: 28px; }
+.account-panel { margin-top: 25px; }
+.public-rooms-panel, .suggestion-card, .suggestion-admin-wrap, .account-admin-panel { width: 100%; }
+@media (max-width: 850px) {
+  .home { display: flex; flex-direction: column; align-items: stretch; gap: 24px; }
+  .hero-copy { text-align: center; }
+  .hero-copy .eyebrow { justify-content: center; }
+  .join-card { max-width: 700px; }
+}
+@media (max-width: 640px) {
+  .home { padding-top: 37px; gap: 20px; }
+  .hero-copy h1 { font-size: clamp(35px, 9.5vw, 48px); }
+  .hero-highlights { justify-content: center; }
+  .highlight { min-width: calc(50% - 5px); }
+  .card-orb { top: 17px; left: 17px; width: 40px; height: 40px; }
+  .card-heading { padding: 0 35px; }
+  .card-heading h2 { font-size: 23px; }
+}
