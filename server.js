@@ -67,7 +67,7 @@ function safeAuthError(res, error) {
   if (error?.kind === "config" || (status === 401 && /api.?key|project.?key/i.test(code)) || status === 403) {
     return res.status(503).json({ error: "دسترسی سرور به سرویس حساب کاربری تنظیم نیست. تنظیمات کلید را در محیط میزبانی بررسی کن." });
   }
-  if (status === 429) return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+  if (status === 429) return res.status(429).json({ error: "سرویس ورود موقتاً درخواست‌های زیادی دریافت کرده است. چند دقیقه بعد دوباره تلاش کن." });
   if (status === 409 && /display_name|username/i.test(String(error?.detail || ""))) {
     return res.status(409).json({ error: "این نام کاربری قبلاً انتخاب شده است." });
   }
@@ -317,7 +317,7 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
 });
 
 app.post("/api/auth/login", sameOriginOnly, async (req, res) => {
-  if (!authRateAllowed(req, "login", 8, 10 * 60 * 1000)) {
+  if (!authRateAllowed(req, "login", 20, 10 * 60 * 1000)) {
     return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
   }
   const email = String(req.body?.email || "").trim().toLowerCase();
