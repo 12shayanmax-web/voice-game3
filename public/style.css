@@ -254,3 +254,15 @@ input[type="range"]:disabled { cursor: not-allowed; opacity: .35; }
 .suggestion-form input:not(.suggestion-honeypot) { width: 100%; margin-bottom: 8px; padding: 10px 12px; color: var(--text); background: rgba(6,11,24,.72); border: 1px solid var(--line-strong); border-radius: 10px; outline: none; }
 #suggestionAdminControls { margin-top: 12px; }
 #suggestionAdminControls button { font-size: 11px; }
+
+
+/* Voice Game v3 refinements */
+.member-tools { display:flex; flex-direction:column; gap:5px; margin-top:8px; }
+.member-tools select, .member-kick { width:100%; min-width:0; border:1px solid var(--line-strong); border-radius:8px; padding:5px 6px; color:var(--text); background:#151d34; font:inherit; font-size:9px; }
+.member-kick { color:#ffb4c0; background:rgba(174,60,87,.15); cursor:pointer; }
+.splash { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:radial-gradient(circle at 50% 40%,#20274c,#090d19 65%); animation:splash-out .7s ease 3.2s forwards; pointer-events:none; }
+.splash-mark { width:74px; height:74px; display:grid; place-items:center; border-radius:24px; font-size:42px; background:linear-gradient(140deg,#986bff,#398dff); box-shadow:0 12px 40px #6e5dff55; animation:splash-pulse 1.4s ease-in-out infinite alternate; }
+.splash strong { font-size:24px; letter-spacing:4px; }
+.splash span { color:var(--muted); font-size:13px; }
+@keyframes splash-pulse { to { transform:scale(1.07); } }
+@keyframes splash-out { to { opacity:0; visibility:hidden; } }
