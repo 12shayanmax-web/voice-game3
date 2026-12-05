@@ -551,6 +551,8 @@ function closePeer(id) {
     peers.delete(id);
   }
   document.getElementById("audio-" + id)?.remove();
+  document.getElementById("video-tile-" + id)?.remove();
+  remoteMediaStreams.delete(id);
 }
 
 function reconcilePeers() {
