@@ -9,9 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-1">
+  <link rel="stylesheet" href="/style.css?v=20261205-2">
 </head>
 <body>
+  <div id="splash" class="splash"><div class="splash-mark">♫</div><strong>VOICE GAME</strong><span>ساخته شده توسط شایان</span></div>
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
@@ -56,7 +57,7 @@
           <input id="roomCode" maxlength="5" placeholder="کد ۵ رقمی روم" autocomplete="off" aria-label="کد روم">
           <button id="joinBtn" class="secondary">ورود <span>←</span></button>
         </div>
-        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۵ نفر</p>
+        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۱۰ نفر</p>
         <p id="homeError" class="error" role="alert"></p>
       </div>
 
@@ -171,12 +172,12 @@
       <span class="footer-separator">•</span>
       <span>نسخهٔ بهینه‌شده</span>
       <span class="footer-spacer"></span>
-      <span>ساخته‌شده برای دورهمی‌های دوستانه</span>
+      <span>ساخته شده توسط Shayan_ZP</span>
     </footer>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-1"></script>
+  <script src="/app.js?v=20261205-2"></script>
 </body>
 </html>
