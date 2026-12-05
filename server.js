@@ -64,8 +64,8 @@ function safeAuthError(res, error) {
       unavailable: true
     });
   }
-  if (error?.kind === "config") {
-    return res.status(503).json({ error: "اتصال حساب کاربری هنوز در سرور تنظیم نشده است." });
+  if (error?.kind === "config" || (status === 401 && /api.?key|project.?key/i.test(code)) || status === 403) {
+    return res.status(503).json({ error: "دسترسی سرور به سرویس حساب کاربری تنظیم نیست. تنظیمات کلید را در محیط میزبانی بررسی کن." });
   }
   if (status === 429) return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
   if (status === 409 && /display_name|username/i.test(String(error?.detail || ""))) {
@@ -194,7 +194,7 @@ function publicAccount(session) {
     },
     profile: {
       username: String(session.profile?.display_name || ""),
-      avatar: String(session.profile?.avatar || "avatar_01"),
+      avatar: ["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(session.profile?.avatar) ? session.profile.avatar : "avatar_01",
       bio: String(session.profile?.bio || "")
     }
   };
