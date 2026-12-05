@@ -59,6 +59,22 @@ function showError(id, message) {
 
 let accountMode = "register";
 let currentAccount = null;
+const inviteParams = new URLSearchParams(location.search);
+let pendingInviteCode = (inviteParams.get("room") || "").toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, "").slice(0, 5);
+let inviteAutoJoinStarted = false;
+
+function maybeAutoJoinInvite() {
+  if (!pendingInviteCode || !currentAccount || inviteAutoJoinStarted) return;
+  inviteAutoJoinStarted = true;
+  $("roomCode").value = pendingInviteCode;
+  showError("homeError", "");
+  const enterFromInvite = () => {
+    if (!currentAccount) return;
+    startRoom("join");
+  };
+  if (socket.connected) enterFromInvite();
+  else socket.once("connect", enterFromInvite);
+}
 
 function setAccountMode(mode) {
   accountMode = mode === "login" ? "login" : "register";
@@ -118,6 +134,7 @@ function renderAccount(account) {
     socket.disconnect();
     socket.connect();
   }
+  if (currentAccount) maybeAutoJoinInvite();
 }
 
 async function loadCurrentAccount() {
@@ -129,6 +146,10 @@ async function loadCurrentAccount() {
       return;
     }
     if (data.authenticated) renderAccount(data);
+    else if (pendingInviteCode) {
+      $("accountError").textContent = "برای ورود از طریق لینک دعوت، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو؛ بعد مستقیم وارد همین روم می‌شوی.";
+      $("roomCode").value = pendingInviteCode;
+    }
   } catch (error) {
     console.warn("Account session could not be restored:", error);
   }
@@ -892,6 +913,13 @@ async function startRoom(action) {
   if (joining) return;
   showError("homeError", "");
 
+  if (!currentAccount) {
+    showError("homeError", "برای ساخت یا ورود به روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو.");
+    $("accountPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("accountEmail").focus({ preventScroll: true });
+    return;
+  }
+
   const name = $("username").value.trim();
   if (!name) {
     showError("homeError", "وارد کردن نام نمایشی الزامی است.");
@@ -948,6 +976,7 @@ async function startRoom(action) {
 
     intentionalLeave = false;
     activeRoom = { code: result.code, name };
+    pendingInviteCode = "";
     pendingRoomRequests.clear();
     renderRoomJoinRequests();
   } catch (error) {
@@ -1279,9 +1308,8 @@ document.addEventListener("pointerdown", () => {
   });
 }, { passive: true });
 
-const params = new URLSearchParams(location.search);
-if (params.get("room")) {
-  $("roomCode").value = params.get("room").toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, "").slice(0, 5);
+if (pendingInviteCode) {
+  $("roomCode").value = pendingInviteCode;
 }
 
 
