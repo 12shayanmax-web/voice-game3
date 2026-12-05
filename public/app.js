@@ -532,7 +532,13 @@ socket.on("room-notice", data => { if (data?.text) toast(data.text); });
 socket.on("room-kicked", data => {
   intentionalLeave = true;
   activeRoom = null;
+  roomCode = null;
+  selfId = null;
+  leaderId = null;
+  members = [];
+  musicState = null;
   cleanupLocalMedia();
+  renderMembers();
   socket.disconnect();
   $("room").classList.add("hidden");
   $("home").classList.remove("hidden");
