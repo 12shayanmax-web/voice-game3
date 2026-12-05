@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-2">
+  <link rel="stylesheet" href="/style.css?v=20261205-3">
 </head>
 <body>
   <div id="splash" class="splash"><div class="splash-mark">♫</div><strong>VOICE GAME</strong><span>ساخته شده توسط شایان</span></div>
@@ -48,7 +48,7 @@
           <p>نامت رو بنویس و وارد اتاق شو.</p>
         </div>
         <label for="username">اسم نمایشی</label>
-        <input id="username" maxlength="24" placeholder="مثلاً Player" autocomplete="nickname">
+        <input id="username" maxlength="24" placeholder="نام نمایشی خودت" autocomplete="nickname" required>
         <button id="createBtn" class="primary">
           <span>＋</span> ساخت روم جدید
         </button>
@@ -178,6 +178,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-2"></script>
+  <script src="/app.js?v=20261205-3"></script>
 </body>
 </html>
