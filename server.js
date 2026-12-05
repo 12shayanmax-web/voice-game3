@@ -265,9 +265,11 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
     const userId = String(session.user.id || session.user.user_id || session.user.uid || "");
     if (!userId) throw Object.assign(new Error("Missing user id"), { status: 502 });
 
+    const profilePayload = { user_id: userId, display_name: username, avatar, bio: "" };
+    if (wantsAdmin) profilePayload.role = "admin";
     const profileResult = await fikaroRequest("/profile", {
       method: "POST",
-      body: { user_id: userId, display_name: username, avatar, bio: "", role: wantsAdmin ? "admin" : "member" }
+      body: profilePayload
     });
     session.profile = profileResult?.data || profileResult;
     if (wantsAdmin) session.profile.role = "admin";
