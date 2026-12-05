@@ -103,6 +103,7 @@ async function fikaroRequest(endpoint, options = {}) {
   let data = {};
   try { data = await response.json(); } catch {}
   if (!response.ok) {
+    if (response.status === 429) console.warn("Fikaro rate limit reached:", { endpoint, code: String(data?.code || data?.error?.code || data?.type || "") });
     const problem = data?.code || data?.error?.code || data?.type || "";
     throw Object.assign(new Error("Fikaro request failed"), {
       status: response.status,
@@ -115,7 +116,7 @@ async function fikaroRequest(endpoint, options = {}) {
 
 function readAuthCookie(req) {
   const cookie = String(req.headers.cookie || "");
-  const match = cookie.match(/(?:^|;\s*)vg_session=([A-Za-z0-9_-]{40,100})/);
+  const match = cookie.match(/(?:^|;\\s*)vg_session=([^;]+)/);
   return match ? match[1] : "";
 }
 
