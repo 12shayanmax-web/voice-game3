@@ -249,6 +249,18 @@ function renderMembers() {
     name.textContent = member.name || "Player";
     card.append(avatar, name);
 
+    if (member.isAdmin) {
+      const adminMark = document.createElement("div");
+      adminMark.className = "room-admin-badge";
+      const image = document.createElement("img");
+      image.src = "/avatars/admin.svg";
+      image.alt = "نشان مدیریت";
+      const label = document.createElement("small");
+      label.textContent = "مدیریت";
+      adminMark.append(image, label);
+      card.append(adminMark);
+    }
+
     if (member.isLeader) {
       const tag = document.createElement("small");
       tag.textContent = "👑 لیدر";
