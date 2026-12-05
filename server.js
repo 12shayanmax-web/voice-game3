@@ -89,7 +89,7 @@ function publicMembers(room) {
     id: member.id,
     name: member.name,
     isLeader: member.id === room.leaderId,
-    role: room.roles?.get(member.id) || (member.id === room.leaderId ? "leader" : "member")
+    role: member.id === room.leaderId ? "leader" : (room.roles?.get(member.id) || "member")
   }));
 }
 
@@ -119,13 +119,20 @@ function leaveCurrent(socket) {
 
   if (!room || !room.members.has(socket.id)) return;
 
+  const leavingName = room.members.get(socket.id)?.name || "یک کاربر";
   room.members.delete(socket.id);
   room.roles?.delete(socket.id);
   socket.to(code).emit("peer-left", { id: socket.id });
+  io.to(code).emit("room-notice", { text: `${leavingName} از اتاق خارج شد.` });
 
   if (room.leaderId === socket.id) {
     room.leaderId = room.members.keys().next().value || null;
-    if (room.leaderId) io.to(room.leaderId).emit("leader-changed");
+    if (room.leaderId) {
+      room.roles ||= new Map();
+      room.roles.set(room.leaderId, "leader");
+      io.to(room.leaderId).emit("leader-changed");
+      io.to(code).emit("room-notice", { text: "مدیریت اتاق به عضو دیگری منتقل شد." });
+    }
   }
 
   if (room.members.size === 0) {
@@ -181,6 +188,7 @@ function joinRoom(socket, code, name, reply) {
   // One authoritative member list lets clients create exactly one peer
   // connection per other participant using a deterministic initiator rule.
   sendRoomState(code);
+  io.to(code).emit("room-notice", { text: `${cleanName} وارد اتاق شد.` });
   reply?.({ ok: true, code });
 }
 
@@ -208,6 +216,8 @@ io.on("connection", socket => {
     }
 
     let code;
+    const requestedName = String(payload.name || "").trim();
+    if (!requestedName) return reply?.({ ok: false, error: "وارد کردن نام نمایشی الزامی است." });
     do { code = makeCode(); } while (rooms.has(code));
 
     rooms.set(code, {
