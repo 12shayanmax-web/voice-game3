@@ -433,6 +433,8 @@ const upload = multer({
 
 const rooms = new Map();
 const suggestionRateLimits = new Map();
+// Video calling is optional and can be disabled by an administrator.
+let videoCallsEnabled = true;
 
 function makeCode() {
   // Avoid confusing characters such as 0/O and 1/I.
@@ -479,7 +481,8 @@ function sendRoomState(code) {
     isPublic: !!room.isPublic,
     members: publicMembers(room),
     leaderId: room.leaderId,
-    music: room.music
+    music: room.music,
+    videoCallsEnabled
   });
   broadcastPublicRooms();
 }
@@ -898,6 +901,23 @@ function checkSuggestionAdmin(req, res) {
   }
   return true;
 }
+
+app.get("/api/video/settings", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ enabled: videoCallsEnabled, maxVideoParticipants: 7 });
+});
+
+app.patch("/api/admin/video/settings", (req, res) => {
+  if (!checkSuggestionAdmin(req, res)) return;
+  if (typeof req.body?.enabled !== "boolean") {
+    return res.status(400).json({ error: "وضعیت ارسالی معتبر نیست." });
+  }
+  videoCallsEnabled = req.body.enabled;
+  io.emit("video-feature-state", { enabled: videoCallsEnabled });
+  for (const code of rooms.keys()) sendRoomState(code);
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, enabled: videoCallsEnabled });
+});
 
 function normalizeSuggestion(record) {
   return {
