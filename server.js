@@ -230,12 +230,33 @@ function allowEvent(socket, key, limit, windowMs) {
   return true;
 }
 
+function isValidAdminCode(suppliedValue) {
+  const expected = process.env.SUGGESTION_ADMIN_CODE || "";
+  const supplied = String(suppliedValue || "");
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 io.on("connection", socket => {
   socket.data.rateLimits = {};
+
+  socket.on("verify-room-admin", (payload = {}, reply) => {
+    if (!allowEvent(socket, "room-admin-verify", 5, 10 * 60 * 1000)) {
+      return reply?.({ ok: false, error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+    }
+    reply?.({ ok: isValidAdminCode(payload.code), error: "کد مدیریت اشتباه است." });
+  });
 
   socket.on("create-room", (payload = {}, reply) => {
     if (!allowEvent(socket, "room", 4, 60000)) {
       return reply?.({ ok: false, error: "کمی صبر کن و دوباره تلاش کن." });
+    }
+
+    const wantsPublicRoom = payload.isPublic !== false;
+    if (!wantsPublicRoom && !isValidAdminCode(payload.adminCode)) {
+      return reply?.({ ok: false, error: "برای ساخت اتاق مخفی، تأیید کد مدیریت الزامی است." });
     }
 
     let code;
@@ -245,7 +266,7 @@ io.on("connection", socket => {
 
     rooms.set(code, {
       name: sanitizeDisplayName(payload.roomName) || "اتاق گفت‌وگو",
-      isPublic: payload.isPublic === true,
+      isPublic: wantsPublicRoom,
       members: new Map(),
       roles: new Map([[socket.id, "leader"]]),
       requests: new Map(),
