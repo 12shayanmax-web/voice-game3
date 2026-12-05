@@ -449,3 +449,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .topbar-right { flex-wrap:wrap;justify-content:flex-end; }
   .topbar-caption { display:none; }
 }
+
+/* Lightweight active-speaker indication */
+.member.is-speaking {
+  border-color:rgba(78,220,190,.9);
+  background:linear-gradient(145deg,rgba(18,91,100,.62),rgba(17,48,75,.94));
+  box-shadow:0 0 0 2px rgba(67,211,182,.13),0 0 24px rgba(48,210,177,.16);
+}
+.member.is-speaking .avatar {
+  box-shadow:0 0 0 3px rgba(80,231,195,.24),0 0 19px rgba(66,225,187,.42);
+  animation:voice-active-pulse 1.15s ease-in-out infinite alternate;
+}
+@keyframes voice-active-pulse {
+  from { transform:scale(1); }
+  to { transform:scale(1.055); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .member.is-speaking .avatar { animation:none; }
+}
