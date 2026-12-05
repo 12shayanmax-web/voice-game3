@@ -88,7 +88,7 @@ function renderAccount(account) {
     const username = currentAccount.profile?.username || "";
     $("accountGreeting").textContent = username;
     $("accountEmailLabel").textContent = currentAccount.user?.email || "";
-    $("accountAvatar").textContent = username.slice(0, 1).toUpperCase() || "S";
+    $("accountAvatar").src = "/avatars/" + (currentAccount.profile?.avatar || "avatar_01") + ".svg";
     $("username").value = username;
     $("username").readOnly = true;
     $("username").title = "نام نمایشی از پروفایل حساب کاربری گرفته می‌شود.";
@@ -131,7 +131,7 @@ $("accountForm").addEventListener("submit", async event => {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, username })
+      body: JSON.stringify({ email, password, username, avatar: $("accountAvatarSelect").value })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
