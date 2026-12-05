@@ -254,3 +254,41 @@ input[type="range"]:disabled { cursor: not-allowed; opacity: .35; }
 .suggestion-form input:not(.suggestion-honeypot) { width: 100%; margin-bottom: 8px; padding: 10px 12px; color: var(--text); background: rgba(6,11,24,.72); border: 1px solid var(--line-strong); border-radius: 10px; outline: none; }
 #suggestionAdminControls { margin-top: 12px; }
 #suggestionAdminControls button { font-size: 11px; }
+
+
+/* Homepage brand tagline */
+.hero-tagline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  width: fit-content;
+  margin-bottom: 19px;
+  direction: ltr;
+}
+.hero-tagline-en {
+  color: #f5f3ff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(20px, 2.2vw, 25px);
+  font-weight: 700;
+  letter-spacing: .035em;
+  line-height: 1.2;
+  text-shadow: 0 4px 24px rgba(145, 116, 255, .16);
+}
+.hero-tagline-period {
+  color: #9c83ff;
+}
+.hero-tagline-fa {
+  color: #91a0bd;
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.8;
+  opacity: .9;
+}
+@media (max-width: 700px) {
+  .hero-tagline { margin-bottom: 15px; }
+  .hero-tagline-en { font-size: 21px; }
+  .hero-tagline-fa { font-size: 10px; }
+}
