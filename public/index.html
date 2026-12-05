@@ -48,9 +48,9 @@
           <span class="eyebrow">LET'S CONNECT</span>
           <span class="version-pill card-version">نسخه آزمایشی <b>v3</b></span>
           <h2>شروع یک دورهمی</h2>
-          <p>نامت رو بنویس و وارد اتاق شو.</p>
+          <p>برای ساخت یا ورود به روم، حساب کاربری لازم است.</p>
         </div>
-        <section class="account-panel" aria-labelledby="accountTitle">
+        <section id="accountPanel" class="account-panel" aria-labelledby="accountTitle">
           <div class="account-heading"><div><span class="eyebrow">YOUR ACCOUNT</span><h3 id="accountTitle">حساب کاربری</h3><p>با ایمیل وارد شو تا نام کاربری‌ات روی دستگاه‌های مختلف همراهت باشد.</p></div><span class="account-icon">♙</span></div>
           <div id="accountGuest">
             <div class="account-tabs">
@@ -106,7 +106,7 @@
           <input id="roomCode" maxlength="5" placeholder="کد ۵ رقمی روم" autocomplete="off" aria-label="کد روم">
           <button id="joinBtn" class="secondary">ورود <span>←</span></button>
         </div>
-        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۵ نفر</p>
+        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۱۰ نفر</p>
         <p id="homeError" class="error" role="alert"></p>
       </div>
 
@@ -242,6 +242,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-14"></script>
+  <script src="/app.js?v=20261205-21"></script>
 </body>
 </html>
