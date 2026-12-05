@@ -119,9 +119,31 @@ function readAuthCookie(req) {
   return match ? match[1] : "";
 }
 
-function setAuthCookie(req, res, sessionId) {
-  const secure = req.secure ? "; Secure" : "";
-  res.setHeader("Set-Cookie", "vg_session=" + sessionId + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400" + secure);
+function sessionEncryptionKey() {
+  const secret = process.env.SESSION_SECRET || process.env.FIKARO_API_KEY || "";
+  if (!secret) throw Object.assign(new Error("Missing session encryption secret"), {kind:"config"});
+  return crypto.createHash("sha256").update("voice-game-session-v1:" + secret).digest();
+}
+function encodeAuthSession(session) {
+  const iv=crypto.randomBytes(12);
+  const cipher=crypto.createCipheriv("aes-256-gcm",sessionEncryptionKey(),iv);
+  const encrypted=Buffer.concat([cipher.update(JSON.stringify(session),"utf8"),cipher.final()]);
+  return ["v1",iv.toString("base64url"),cipher.getAuthTag().toString("base64url"),encrypted.toString("base64url")].join(".");
+}
+function decodeAuthSession(value) {
+  try {
+    const [v,iv,tag,data]=String(value||"").split(".");
+    if(v!=="v1"||!iv||!tag||!data)return null;
+    const decipher=crypto.createDecipheriv("aes-256-gcm",sessionEncryptionKey(),Buffer.from(iv,"base64url"));
+    decipher.setAuthTag(Buffer.from(tag,"base64url"));
+    const plain=Buffer.concat([decipher.update(Buffer.from(data,"base64url")),decipher.final()]);
+    const session=JSON.parse(plain.toString("utf8"));
+    return session?.accessToken&&session?.refreshToken&&session?.user?session:null;
+  } catch{return null;}
+}
+function setAuthCookie(req,res,session) {
+  const secure=req.secure||req.headers["x-forwarded-proto"]==="https"?"; Secure":"";
+  res.setHeader("Set-Cookie","vg_session="+encodeAuthSession(session)+"; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400"+secure);
 }
 
 function clearAuthCookie(req, res) {
@@ -151,20 +173,12 @@ async function refreshAuthSession(session) {
   return session;
 }
 
-async function getAuthSession(req) {
-  const id = readAuthCookie(req);
-  if (!id) return null;
-  const session = authSessions.get(id);
-  if (!session) return null;
-  if (session.expiresAt < Date.now() + 60000) {
-    try { await refreshAuthSession(session); }
-    catch (error) {
-      if (Number(error?.status) === 401) {
-        authSessions.delete(id);
-        return null;
-      }
-      throw error;
-    }
+async function getAuthSession(req,res) {
+  const session=decodeAuthSession(readAuthCookie(req));
+  if(!session)return null;
+  if(session.expiresAt<Date.now()+60000) {
+    try { await refreshAuthSession(session); if(res)setAuthCookie(req,res,session); }
+    catch(error) { if(Number(error?.status)===401)return null; throw error; }
   }
   return session;
 }
@@ -307,9 +321,7 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
     if (wantsAdmin && !isAccountAdmin(session)) {
       return res.status(403).json({ error: "حساب ساخته شد، اما مالکیت آن با تنظیمات سرور مطابقت ندارد؛ دسترسی مدیریت فعال نشد." });
     }
-    const sessionId = crypto.randomBytes(32).toString("base64url");
-    authSessions.set(sessionId, session);
-    setAuthCookie(req, res, sessionId);
+    setAuthCookie(req, res, session);
     res.status(201).json({ ok: true, account: publicAccount(session) });
   } catch (error) {
     safeAuthError(res, error);
@@ -332,9 +344,7 @@ app.post("/api/auth/login", sameOriginOnly, async (req, res) => {
     if (!userId) throw Object.assign(new Error("Missing user id"), { status: 502 });
     session.profile = await findProfileBy("user_id", userId);
     if (!session.profile) return res.status(403).json({ error: "برای این حساب پروفایل Voice Game پیدا نشد. اگر ثبت‌نام ناقص مانده، با پشتیبانی پروژه پیگیری کن." });
-    const sessionId = crypto.randomBytes(32).toString("base64url");
-    authSessions.set(sessionId, session);
-    setAuthCookie(req, res, sessionId);
+    setAuthCookie(req, res, session);
     res.json({ ok: true, account: publicAccount(session) });
   } catch (error) {
     safeAuthError(res, error);
@@ -343,7 +353,7 @@ app.post("/api/auth/login", sameOriginOnly, async (req, res) => {
 
 app.get("/api/auth/me", async (req, res) => {
   try {
-    const session = await getAuthSession(req);
+    const session = await getAuthSession(req, res);
     if (!session) return res.json({ authenticated: false });
     res.set("Cache-Control", "no-store");
     res.json(publicAccount(session));
@@ -354,7 +364,7 @@ app.get("/api/auth/me", async (req, res) => {
 
 app.get("/api/admin/users", async (req, res) => {
   try {
-    const session = await getAuthSession(req);
+    const session = await getAuthSession(req, res);
     if (!session || !isAccountAdmin(session)) {
       return res.status(403).json({ error: "فقط حساب دارای نشان مدیریت به این بخش دسترسی دارد." });
     }
@@ -376,8 +386,6 @@ app.get("/api/admin/users", async (req, res) => {
 });
 
 app.post("/api/auth/logout", sameOriginOnly, (req, res) => {
-  const id = readAuthCookie(req);
-  if (id) authSessions.delete(id);
   clearAuthCookie(req, res);
   res.json({ ok: true });
 });
@@ -597,8 +605,7 @@ function isValidAdminCode(suppliedValue) {
 }
 
 io.on("connection", socket => {
-  const sessionId = readAuthCookie({ headers: socket.handshake.headers });
-  const accountSession = sessionId ? authSessions.get(sessionId) : null;
+  const accountSession = decodeAuthSession(readAuthCookie({headers:socket.handshake.headers}));
   socket.data.accountProfile = accountSession?.profile || null;
   socket.data.accountIsAdmin = isAccountAdmin(accountSession);
   socket.data.rateLimits = {};
@@ -979,7 +986,7 @@ app.get("/api/suggestions", async (_req,res) => {
 app.post("/api/suggestions", async (req,res) => {
   let accountSession;
   try {
-    accountSession = await getAuthSession(req);
+    accountSession = await getAuthSession(req, res);
   } catch (error) {
     console.warn("Suggestion auth session validation failed:", Number(error?.status) || 0);
     return res.status(503).json({error:"بررسی ورود انجام نشد. لطفاً دوباره تلاش کن."});
