@@ -100,14 +100,29 @@ function publicMembers(room) {
   }));
 }
 
+function broadcastPublicRooms() {
+  const list = [...rooms.entries()]
+    .filter(([, room]) => room.isPublic && room.members.size > 0 && room.members.size < MAX_ROOM_MEMBERS)
+    .map(([code, room]) => ({
+      code,
+      name: room.name || "اتاق عمومی",
+      memberCount: room.members.size,
+      capacity: MAX_ROOM_MEMBERS
+    }));
+  io.emit("public-rooms", list);
+}
+
 function sendRoomState(code) {
   const room = rooms.get(code);
   if (!room) return;
   io.to(code).emit("room-state", {
+    name: room.name || "اتاق گفت‌وگو",
+    isPublic: !!room.isPublic,
     members: publicMembers(room),
     leaderId: room.leaderId,
     music: room.music
   });
+  broadcastPublicRooms();
 }
 
 function deleteRoomMusic(room) {
@@ -145,6 +160,7 @@ function leaveCurrent(socket) {
   if (room.members.size === 0) {
     deleteRoomMusic(room);
     rooms.delete(code);
+    broadcastPublicRooms();
   } else {
     sendRoomState(code);
   }
@@ -225,8 +241,11 @@ io.on("connection", socket => {
     do { code = makeCode(); } while (rooms.has(code));
 
     rooms.set(code, {
+      name: sanitizeDisplayName(payload.roomName) || "اتاق گفت‌وگو",
+      isPublic: payload.isPublic === true,
       members: new Map(),
       roles: new Map([[socket.id, "leader"]]),
+      requests: new Map(),
       leaderId: socket.id,
       music: null
     });
@@ -246,6 +265,50 @@ io.on("connection", socket => {
     joinRoom(socket, code, payload.name, reply);
   });
 
+
+  socket.on("get-public-rooms", reply => {
+    const list = [...rooms.entries()]
+      .filter(([, room]) => room.isPublic && room.members.size > 0 && room.members.size < MAX_ROOM_MEMBERS)
+      .map(([code, room]) => ({ code, name: room.name || "اتاق عمومی", memberCount: room.members.size, capacity: MAX_ROOM_MEMBERS }));
+    reply?.({ ok: true, rooms: list });
+  });
+
+  socket.on("request-room-join", (payload = {}, reply) => {
+    const code = String(payload.code || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    const requesterName = sanitizeDisplayName(payload.name);
+    if (!room || !room.isPublic) return reply?.({ ok: false, error: "این اتاق عمومی در دسترس نیست." });
+    if (!requesterName) return reply?.({ ok: false, error: "نام نمایشی الزامی است." });
+    if (room.members.size >= MAX_ROOM_MEMBERS) return reply?.({ ok: false, error: "ظرفیت این اتاق تکمیل شده است." });
+    if (room.members.has(socket.id)) return reply?.({ ok: false, error: "همین حالا عضو این اتاق هستی." });
+    if (room.requests?.has(socket.id)) return reply?.({ ok: false, error: "درخواستت قبلاً برای لیدر ارسال شده است." });
+    room.requests ||= new Map();
+    room.requests.set(socket.id, { id: socket.id, name: requesterName, createdAt: Date.now() });
+    io.to(room.leaderId).emit("room-join-request", { code, requester: { id: socket.id, name: requesterName } });
+    reply?.({ ok: true, message: "درخواست ورود برای لیدر ارسال شد." });
+  });
+
+  socket.on("respond-room-join", (payload = {}, reply) => {
+    const code = String(payload.code || "").trim().toUpperCase();
+    const targetId = String(payload.targetId || "");
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id) return reply?.({ ok: false, error: "فقط لیدر می‌تواند درخواست‌ها را بررسی کند." });
+    const request = room.requests?.get(targetId);
+    if (!request) return reply?.({ ok: false, error: "این درخواست دیگر معتبر نیست." });
+    room.requests.delete(targetId);
+    const target = io.sockets.sockets.get(targetId);
+    if (payload.approve === true) {
+      if (!target || target.data.roomCode === code || room.members.size >= MAX_ROOM_MEMBERS) {
+        return reply?.({ ok: false, error: "کاربر دیگر در دسترس نیست یا ظرفیت اتاق تکمیل شده است." });
+      }
+      joinRoom(target, code, request.name);
+      target.emit("room-request-approved", { code });
+      reply?.({ ok: true, approved: true });
+    } else {
+      target?.emit("room-request-rejected", { code });
+      reply?.({ ok: true, approved: false });
+    }
+  });
 
   socket.on("leave-room", () => leaveCurrent(socket));
 
@@ -343,7 +406,10 @@ io.on("connection", socket => {
     io.to(code).emit("music-state", { ...room.music, action });
   });
 
-  socket.on("disconnect", () => leaveCurrent(socket));
+  socket.on("disconnect", () => {
+    for (const room of rooms.values()) room.requests?.delete(socket.id);
+    leaveCurrent(socket);
+  });
 });
 
 app.post("/api/music/:code", (req, res) => {
