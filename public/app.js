@@ -101,8 +101,11 @@ function renderAccount(account) {
 async function loadCurrentAccount() {
   try {
     const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return;
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (data.unavailable) $("accountError").textContent = (data.heading || "خطا در اتصال به دیتابیس! 😂") + "\n" + (data.error || "");
+      return;
+    }
     if (data.authenticated) renderAccount(data);
   } catch (error) {
     console.warn("Account session could not be restored:", error);
