@@ -34,6 +34,258 @@ app.use("/uploads", express.static(uploadDir, {
   immutable: false
 }));
 
+
+// Optional account system. Voice rooms and Socket.IO intentionally do not depend on Fikaro.
+const FIKARO_BASE = "https://api.fikaro.ir/voice-game/v1";
+const authSessions = new Map(); // Server-side only; tokens are never sent to browser JS.
+const authAttempts = new Map();
+
+function authRateAllowed(req, action, limit, windowMs) {
+  const key = (req.ip || "unknown") + ":" + action;
+  const now = Date.now();
+  const recent = (authAttempts.get(key) || []).filter(t => now - t < windowMs);
+  if (recent.length >= limit) {
+    authAttempts.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  authAttempts.set(key, recent);
+  return true;
+}
+
+function safeAuthError(res, error) {
+  const status = Number(error?.status) || 0;
+  const code = String(error?.code || "");
+  if (error?.kind === "network" || status === 402 || status >= 500 ||
+      ["insufficient_credit", "project_suspended", "database_unavailable"].includes(code)) {
+    return res.status(503).json({
+      error: "شایان گشنه پول دیتابیس رو نداده، قطعش کردن!",
+      heading: "خطا در اتصال به دیتابیس! 😂",
+      unavailable: true
+    });
+  }
+  if (error?.kind === "config") {
+    return res.status(503).json({ error: "اتصال حساب کاربری هنوز در سرور تنظیم نشده است." });
+  }
+  if (status === 429) return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+  if (status === 409 || ["duplicate_email", "email_already_exists"].includes(code)) {
+    return res.status(409).json({ error: "این ایمیل قبلاً ثبت شده است." });
+  }
+  if (status === 401) return res.status(401).json({ error: "ایمیل یا رمز عبور درست نیست." });
+  if (status === 400 || status === 422) {
+    return res.status(status).json({ error: "اطلاعات واردشده معتبر نیست؛ موارد را بررسی کن." });
+  }
+  console.error("Fikaro auth request failed:", { status, code });
+  return res.status(502).json({ error: "ارتباط با سرویس حساب کاربری کامل نشد. دوباره تلاش کن." });
+}
+
+async function fikaroRequest(endpoint, options = {}) {
+  const apiKey = process.env.FIKARO_API_KEY;
+  if (!apiKey) throw Object.assign(new Error("Missing FIKARO_API_KEY"), { kind: "config" });
+  let response;
+  try {
+    response = await fetch(FIKARO_BASE + endpoint, {
+      method: options.method || "GET",
+      headers: {
+        "Authorization": "Bearer " + apiKey,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (error) {
+    throw Object.assign(new Error("Fikaro network unavailable"), { kind: "network" });
+  }
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    const problem = data?.code || data?.error?.code || data?.type || "";
+    throw Object.assign(new Error("Fikaro request failed"), {
+      status: response.status,
+      code: String(problem),
+      detail: data?.detail || data?.message || ""
+    });
+  }
+  return data;
+}
+
+function readAuthCookie(req) {
+  const cookie = String(req.headers.cookie || "");
+  const match = cookie.match(/(?:^|;\\s*)vg_session=([A-Za-z0-9_-]{40,100})/);
+  return match ? match[1] : "";
+}
+
+function setAuthCookie(req, res, sessionId) {
+  const secure = req.secure ? "; Secure" : "";
+  res.setHeader("Set-Cookie", "vg_session=" + sessionId + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400" + secure);
+}
+
+function clearAuthCookie(req, res) {
+  const secure = req.secure ? "; Secure" : "";
+  res.setHeader("Set-Cookie", "vg_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" + secure);
+}
+
+function expiryMillis(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
+  const parsed = Date.parse(value || "");
+  return Number.isFinite(parsed) ? parsed : Date.now() + 55 * 60 * 1000;
+}
+
+async function refreshAuthSession(session) {
+  if (!session?.refreshToken) throw Object.assign(new Error("Session expired"), { status: 401 });
+  const data = await fikaroRequest("/auth/refresh", {
+    method: "POST",
+    body: { refresh_token: session.refreshToken }
+  });
+  const accessToken = data.access_token || data.accessToken;
+  const refreshToken = data.refresh_token || data.refreshToken;
+  if (!accessToken || !refreshToken) throw Object.assign(new Error("Invalid refresh response"), { status: 502 });
+  session.accessToken = accessToken;
+  session.refreshToken = refreshToken;
+  session.expiresAt = expiryMillis(data.expires_at || data.expiresAt);
+  session.user = data.user || session.user;
+  return session;
+}
+
+async function getAuthSession(req) {
+  const id = readAuthCookie(req);
+  if (!id) return null;
+  const session = authSessions.get(id);
+  if (!session) return null;
+  if (session.expiresAt < Date.now() + 60000) {
+    try { await refreshAuthSession(session); }
+    catch {
+      authSessions.delete(id);
+      return null;
+    }
+  }
+  return session;
+}
+
+function normalizeFikaroSession(data) {
+  const accessToken = data?.access_token || data?.accessToken;
+  const refreshToken = data?.refresh_token || data?.refreshToken;
+  const user = data?.user || data?.data?.user || null;
+  if (!accessToken || !refreshToken || !user) {
+    throw Object.assign(new Error("Invalid Fikaro login response"), { status: 502 });
+  }
+  return { accessToken, refreshToken, expiresAt: expiryMillis(data.expires_at || data.expiresAt), user };
+}
+
+async function findProfileBy(field, value) {
+  const query = new URLSearchParams({ ["filter[" + field + "]"]: String(value), limit: "1" });
+  const result = await fikaroRequest("/profile?" + query.toString());
+  return Array.isArray(result?.data) ? result.data[0] || null : null;
+}
+
+function publicAccount(session) {
+  return {
+    authenticated: true,
+    user: {
+      id: String(session.user?.id || session.user?.user_id || ""),
+      email: String(session.user?.email || "")
+    },
+    profile: {
+      username: String(session.profile?.display_name || ""),
+      avatar: String(session.profile?.avatar || "avatar_01"),
+      bio: String(session.profile?.bio || "")
+    }
+  };
+}
+
+function sameOriginOnly(req, res, next) {
+  const origin = req.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).host !== req.get("host")) return res.status(403).json({ error: "درخواست نامعتبر است." });
+    } catch {
+      return res.status(403).json({ error: "درخواست نامعتبر است." });
+    }
+  }
+  next();
+}
+
+app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
+  if (!authRateAllowed(req, "register", 3, 60 * 60 * 1000)) {
+    return res.status(429).json({ error: "تعداد تلاش‌های ثبت‌نام زیاد است؛ کمی بعد دوباره امتحان کن." });
+  }
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  const username = String(req.body?.username || "").normalize("NFC").trim();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+    return res.status(400).json({ error: "ایمیل معتبر وارد کن." });
+  }
+  if (password.length < 8 || password.length > 128) {
+    return res.status(400).json({ error: "رمز عبور باید حداقل ۸ و حداکثر ۱۲۸ نویسه باشد." });
+  }
+  if (!/^[\\p{L}\\p{N}_-]{3,24}$/u.test(username)) {
+    return res.status(400).json({ error: "نام کاربری باید ۳ تا ۲۴ نویسه و بدون فاصله باشد." });
+  }
+
+  try {
+    const existing = await findProfileBy("display_name", username);
+    if (existing) return res.status(409).json({ error: "این نام کاربری قبلاً انتخاب شده است." });
+
+    await fikaroRequest("/auth/signup", { method: "POST", body: { email, password } });
+    const loginData = await fikaroRequest("/auth/login", { method: "POST", body: { email, password } });
+    const session = normalizeFikaroSession(loginData);
+    const userId = String(session.user.id || session.user.user_id || session.user.uid || "");
+    if (!userId) throw Object.assign(new Error("Missing user id"), { status: 502 });
+
+    const profileResult = await fikaroRequest("/profile", {
+      method: "POST",
+      body: { user_id: userId, display_name: username, avatar: "avatar_01", bio: "" }
+    });
+    session.profile = profileResult?.data || profileResult;
+    const sessionId = crypto.randomBytes(32).toString("base64url");
+    authSessions.set(sessionId, session);
+    setAuthCookie(req, res, sessionId);
+    res.status(201).json({ ok: true, account: publicAccount(session) });
+  } catch (error) {
+    safeAuthError(res, error);
+  }
+});
+
+app.post("/api/auth/login", sameOriginOnly, async (req, res) => {
+  if (!authRateAllowed(req, "login", 8, 10 * 60 * 1000)) {
+    return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+  }
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  if (!email || !password || email.length > 254 || password.length > 128) {
+    return res.status(400).json({ error: "ایمیل و رمز عبور را کامل وارد کن." });
+  }
+  try {
+    const data = await fikaroRequest("/auth/login", { method: "POST", body: { email, password } });
+    const session = normalizeFikaroSession(data);
+    const userId = String(session.user.id || session.user.user_id || session.user.uid || "");
+    if (!userId) throw Object.assign(new Error("Missing user id"), { status: 502 });
+    session.profile = await findProfileBy("user_id", userId);
+    if (!session.profile) return res.status(403).json({ error: "برای این حساب پروفایل Voice Game پیدا نشد. اگر ثبت‌نام ناقص مانده، با پشتیبانی پروژه پیگیری کن." });
+    const sessionId = crypto.randomBytes(32).toString("base64url");
+    authSessions.set(sessionId, session);
+    setAuthCookie(req, res, sessionId);
+    res.json({ ok: true, account: publicAccount(session) });
+  } catch (error) {
+    safeAuthError(res, error);
+  }
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  const session = await getAuthSession(req);
+  if (!session) return res.json({ authenticated: false });
+  res.set("Cache-Control", "no-store");
+  res.json(publicAccount(session));
+});
+
+app.post("/api/auth/logout", sameOriginOnly, (req, res) => {
+  const id = readAuthCookie(req);
+  if (id) authSessions.delete(id);
+  clearAuthCookie(req, res);
+  res.json({ ok: true });
+});
+
 const fallbackIceServers = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun.cloudflare.com:3478" }
