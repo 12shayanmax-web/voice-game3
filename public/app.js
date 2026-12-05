@@ -605,6 +605,20 @@ function sendMusic(action, position = audio.currentTime || 0) {
 async function startRoom(action) {
   if (joining) return;
   showError("homeError", "");
+
+  const name = $("username").value.trim();
+  if (!name) {
+    showError("homeError", "وارد کردن نام نمایشی الزامی است.");
+    $("username").focus();
+    return;
+  }
+
+  if (action === "join" && !$("roomCode").value.trim()) {
+    showError("homeError", "کد روم را وارد کن.");
+    $("roomCode").focus();
+    return;
+  }
+
   setBusy(true);
 
   try {
@@ -623,15 +637,9 @@ async function startRoom(action) {
       });
     }
 
-    const name = $("username").value.trim() || "Player";
     const payload = action === "create"
       ? { name }
       : { code: $("roomCode").value.trim().toUpperCase(), name };
-
-    if (action === "join" && !payload.code) {
-      showError("homeError", "کد روم را وارد کن.");
-      return;
-    }
 
     const eventName = action === "create" ? "create-room" : "join-room";
     const result = await new Promise((resolve, reject) => {
@@ -647,6 +655,7 @@ async function startRoom(action) {
       return;
     }
 
+    intentionalLeave = false;
     activeRoom = { code: result.code, name };
   } catch (error) {
     showError("homeError", error.message || "اتصال انجام نشد.");
