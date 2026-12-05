@@ -497,3 +497,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .public-room-card { align-items:flex-start; flex-direction:column; }
   .public-room-card button { width:100%; }
 }
+
+.room-privacy-note { margin: -5px 0 12px 25px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+.public-room-toggle input:focus-visible { outline: 2px solid #55b8ff; outline-offset: 3px; }
