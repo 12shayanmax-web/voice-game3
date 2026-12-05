@@ -86,6 +86,7 @@ function renderMembers() {
   members.forEach(member => {
     const card = document.createElement("div");
     card.className = "member";
+    card.dataset.memberId = member.id;
 
     const avatar = document.createElement("div");
     avatar.className = "avatar";
@@ -246,6 +247,67 @@ async function enterRoom(code) {
     : "🔇 <span>میکروفون خاموش</span>";
   history.replaceState({}, "", `/?room=${encodeURIComponent(code)}`);
 }
+
+
+const speakingEnergyHistory = new Map();
+let speakingPollBusy = false;
+
+function applySpeakingState(speakingIds) {
+  document.querySelectorAll(".member[data-member-id]").forEach(card => {
+    card.classList.toggle("is-speaking", speakingIds.has(card.dataset.memberId));
+  });
+}
+
+function getEnergyLevel(report, now) {
+  if (Number.isFinite(report.audioLevel)) return report.audioLevel;
+  if (!Number.isFinite(report.totalAudioEnergy) || !Number.isFinite(report.totalSamplesDuration)) return 0;
+
+  const previous = speakingEnergyHistory.get(report.id);
+  speakingEnergyHistory.set(report.id, {
+    energy: report.totalAudioEnergy,
+    duration: report.totalSamplesDuration,
+    at: now
+  });
+  if (!previous || report.totalSamplesDuration <= previous.duration) return 0;
+
+  const energyDelta = Math.max(0, report.totalAudioEnergy - previous.energy);
+  const durationDelta = report.totalSamplesDuration - previous.duration;
+  return Math.sqrt(energyDelta / durationDelta);
+}
+
+async function pollSpeakingMembers() {
+  if (speakingPollBusy || !activeRoom || $("room").classList.contains("hidden")) return;
+  speakingPollBusy = true;
+  const speakingIds = new Set();
+  const now = performance.now();
+
+  try {
+    const checks = [...peers.entries()].map(async ([id, pc]) => {
+      if (!pc || pc.connectionState === "closed") return;
+      try {
+        const stats = await pc.getStats();
+        let remoteLevel = 0;
+        let localLevel = 0;
+        stats.forEach(report => {
+          if (report.kind !== "audio" && report.mediaType !== "audio") return;
+          const level = getEnergyLevel(report, now);
+          if (report.type === "inbound-rtp") remoteLevel = Math.max(remoteLevel, level);
+          if (report.type === "media-source") localLevel = Math.max(localLevel, level);
+        });
+        if (remoteLevel > 0.025) speakingIds.add(id);
+        if (localLevel > 0.025 && micOn) speakingIds.add(selfId);
+      } catch {
+        // Stats are optional; voice and playback must continue if unavailable.
+      }
+    });
+    await Promise.all(checks);
+    applySpeakingState(speakingIds);
+  } finally {
+    speakingPollBusy = false;
+  }
+}
+
+setInterval(pollSpeakingMembers, 500);
 
 function closePeer(id) {
   const pc = peers.get(id);
@@ -708,6 +770,8 @@ $("micBtn").onclick = async () => {
 function cleanupLocalMedia() {
   [...peers.keys()].forEach(closePeer);
   peers.clear();
+  speakingEnergyHistory.clear();
+  applySpeakingState(new Set());
 
   if (micStream) {
     micStream.getTracks().forEach(track => track.stop());
