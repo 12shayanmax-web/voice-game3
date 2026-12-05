@@ -112,7 +112,7 @@ async function fikaroRequest(endpoint, options = {}) {
 
 function readAuthCookie(req) {
   const cookie = String(req.headers.cookie || "");
-  const match = cookie.match(/(?:^|;\\s*)vg_session=([A-Za-z0-9_-]{40,100})/);
+  const match = cookie.match(/(?:^|;\s*)vg_session=([A-Za-z0-9_-]{40,100})/);
   return match ? match[1] : "";
 }
 
@@ -213,13 +213,13 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
   const username = String(req.body?.username || "").normalize("NFC").trim();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return res.status(400).json({ error: "ایمیل معتبر وارد کن." });
   }
   if (password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: "رمز عبور باید حداقل ۸ و حداکثر ۱۲۸ نویسه باشد." });
   }
-  if (!/^[\\p{L}\\p{N}_-]{3,24}$/u.test(username)) {
+  if (!/^[\p{L}\p{N}_-]{3,24}$/u.test(username)) {
     return res.status(400).json({ error: "نام کاربری باید ۳ تا ۲۴ نویسه و بدون فاصله باشد." });
   }
 
