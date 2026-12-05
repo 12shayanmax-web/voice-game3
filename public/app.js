@@ -57,6 +57,119 @@ function showError(id, message) {
   $(id).textContent = message || "";
 }
 
+let accountMode = "register";
+let currentAccount = null;
+
+function setAccountMode(mode) {
+  accountMode = mode === "login" ? "login" : "register";
+  $("showRegister").classList.toggle("active", accountMode === "register");
+  $("showLogin").classList.toggle("active", accountMode === "login");
+  $("accountUsernameWrap").classList.toggle("hidden", accountMode !== "register");
+  $("accountSubmit").textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
+  $("accountPassword").autocomplete = accountMode === "register" ? "new-password" : "current-password";
+  $("accountError").textContent = "";
+  if (accountMode === "register") {
+    let seen = false;
+    try { seen = localStorage.getItem("vg-register-notice-v1") === "1"; } catch {}
+    $("registerNotice").classList.toggle("hidden", seen);
+    if (!seen) {
+      try { localStorage.setItem("vg-register-notice-v1", "1"); } catch {}
+    }
+  } else {
+    $("registerNotice").classList.add("hidden");
+  }
+}
+
+function renderAccount(account) {
+  currentAccount = account?.authenticated ? account : null;
+  $("accountGuest").classList.toggle("hidden", !!currentAccount);
+  $("accountSignedIn").classList.toggle("hidden", !currentAccount);
+  if (currentAccount) {
+    const username = currentAccount.profile?.username || "";
+    $("accountGreeting").textContent = username;
+    $("accountEmailLabel").textContent = currentAccount.user?.email || "";
+    $("accountAvatar").textContent = username.slice(0, 1).toUpperCase() || "S";
+    $("username").value = username;
+    $("username").readOnly = true;
+    $("username").title = "نام نمایشی از پروفایل حساب کاربری گرفته می‌شود.";
+  } else {
+    $("username").readOnly = false;
+    $("username").removeAttribute("title");
+  }
+}
+
+async function loadCurrentAccount() {
+  try {
+    const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (data.authenticated) renderAccount(data);
+  } catch (error) {
+    console.warn("Account session could not be restored:", error);
+  }
+}
+
+$("showRegister").addEventListener("click", () => setAccountMode("register"));
+$("showLogin").addEventListener("click", () => setAccountMode("login"));
+
+$("accountForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const submit = $("accountSubmit");
+  const email = $("accountEmail").value.trim();
+  const password = $("accountPassword").value;
+  const username = $("accountUsername").value.trim();
+  if (accountMode === "register" && !username) {
+    $("accountError").textContent = "نام کاربری الزامی است.";
+    $("accountUsername").focus();
+    return;
+  }
+  submit.disabled = true;
+  submit.textContent = accountMode === "register" ? "در حال ساخت حساب..." : "در حال ورود...";
+  $("accountError").textContent = "";
+  try {
+    const response = await fetch("/api/auth/" + (accountMode === "register" ? "register" : "login"), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, username })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = data.heading ? data.heading + "\n" + (data.error || "") : (data.error || "عملیات حساب کاربری انجام نشد.");
+      $("accountError").textContent = message;
+      return;
+    }
+    renderAccount(data.account);
+    $("accountPassword").value = "";
+    $("accountError").textContent = "";
+    toast(accountMode === "register" ? "حسابت با موفقیت ساخته شد." : "با موفقیت وارد حساب شدی.");
+  } catch (error) {
+    $("accountError").textContent = "ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
+  } finally {
+    submit.disabled = false;
+    submit.textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
+  }
+});
+
+$("accountLogout").addEventListener("click", async () => {
+  $("accountLogout").disabled = true;
+  try {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    renderAccount(null);
+    $("accountEmail").value = "";
+    $("accountPassword").value = "";
+    $("accountUsername").value = "";
+    toast("از حساب خارج شدی.");
+  } catch {
+    $("accountError").textContent = "خروج از حساب انجام نشد.";
+  } finally {
+    $("accountLogout").disabled = false;
+  }
+});
+
+setAccountMode("register");
+loadCurrentAccount();
+
 function setBusy(isBusy) {
   joining = isBusy;
   $("createBtn").disabled = isBusy;
