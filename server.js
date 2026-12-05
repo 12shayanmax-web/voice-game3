@@ -68,6 +68,9 @@ function safeAuthError(res, error) {
     return res.status(503).json({ error: "اتصال حساب کاربری هنوز در سرور تنظیم نشده است." });
   }
   if (status === 429) return res.status(429).json({ error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+  if (status === 409 && /display_name|username/i.test(String(error?.detail || ""))) {
+    return res.status(409).json({ error: "این نام کاربری قبلاً انتخاب شده است." });
+  }
   if (status === 409 || ["duplicate_email", "email_already_exists"].includes(code)) {
     return res.status(409).json({ error: "این ایمیل قبلاً ثبت شده است." });
   }
@@ -155,9 +158,12 @@ async function getAuthSession(req) {
   if (!session) return null;
   if (session.expiresAt < Date.now() + 60000) {
     try { await refreshAuthSession(session); }
-    catch {
-      authSessions.delete(id);
-      return null;
+    catch (error) {
+      if (Number(error?.status) === 401) {
+        authSessions.delete(id);
+        return null;
+      }
+      throw error;
     }
   }
   return session;
@@ -213,6 +219,10 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
   const username = String(req.body?.username || "").normalize("NFC").trim();
+  const avatar = String(req.body?.avatar || "avatar_01");
+  if (!["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(avatar)) {
+    return res.status(400).json({ error: "آواتار انتخاب‌شده معتبر نیست." });
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return res.status(400).json({ error: "ایمیل معتبر وارد کن." });
   }
@@ -235,7 +245,7 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
 
     const profileResult = await fikaroRequest("/profile", {
       method: "POST",
-      body: { user_id: userId, display_name: username, avatar: "avatar_01", bio: "" }
+      body: { user_id: userId, display_name: username, avatar, bio: "" }
     });
     session.profile = profileResult?.data || profileResult;
     const sessionId = crypto.randomBytes(32).toString("base64url");
@@ -273,10 +283,14 @@ app.post("/api/auth/login", sameOriginOnly, async (req, res) => {
 });
 
 app.get("/api/auth/me", async (req, res) => {
-  const session = await getAuthSession(req);
-  if (!session) return res.json({ authenticated: false });
-  res.set("Cache-Control", "no-store");
-  res.json(publicAccount(session));
+  try {
+    const session = await getAuthSession(req);
+    if (!session) return res.json({ authenticated: false });
+    res.set("Cache-Control", "no-store");
+    res.json(publicAccount(session));
+  } catch (error) {
+    safeAuthError(res, error);
+  }
 });
 
 app.post("/api/auth/logout", sameOriginOnly, (req, res) => {
