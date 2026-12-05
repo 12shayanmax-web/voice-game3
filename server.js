@@ -274,6 +274,9 @@ io.on("connection", socket => {
   });
 
   socket.on("request-room-join", (payload = {}, reply) => {
+    if (!allowEvent(socket, "room-request", 3, 60000)) {
+      return reply?.({ ok: false, error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+    }
     const code = String(payload.code || "").trim().toUpperCase();
     const room = rooms.get(code);
     const requesterName = sanitizeDisplayName(payload.name);
