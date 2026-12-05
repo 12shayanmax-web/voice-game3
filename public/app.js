@@ -819,6 +819,10 @@ socket.on("room-state", state => {
   leaderId = state.leaderId;
   videoCallsEnabled = state.videoCallsEnabled !== false;
   updateVideoControls();
+  if (members.length > 7 && (cameraStream || screenStream)) {
+    toast("تعداد اعضا از سقف تماس تصویری بیشتر شد؛ تصویر شما متوقف شد.");
+    stopAllLocalVideo();
+  }
   if (state.name) $("roomTitle").textContent = state.name;
   $("roomPrivacyLabel").textContent = state.isPublic ? "• عمومی" : "• خصوصی";
   musicState = state.music || null;
@@ -1623,6 +1627,9 @@ async function startCamera() {
 async function switchCamera() {
   if (!cameraStream) return toast("ابتدا دوربین را روشن کن.");
   currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+  const previous = cameraStream;
+  cameraStream = null;
+  previous.getTracks().forEach(track => track.stop());
   await startCamera();
 }
 
