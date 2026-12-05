@@ -977,6 +977,20 @@ app.get("/api/suggestions", async (_req,res) => {
 });
 
 app.post("/api/suggestions", async (req,res) => {
+  let accountSession;
+  try {
+    accountSession = await getAuthSession(req);
+  } catch (error) {
+    console.warn("Suggestion auth session validation failed:", Number(error?.status) || 0);
+    return res.status(503).json({error:"بررسی ورود انجام نشد. لطفاً دوباره تلاش کن."});
+  }
+  if (!accountSession) {
+    return res.status(401).json({error:"برای ثبت پیشنهاد، ابتدا وارد حساب کاربری‌ات شو یا ثبت‌نام کن."});
+  }
+  const userId = String(accountSession.user?.id || accountSession.user?.user_id || "");
+  if (!userId) {
+    return res.status(401).json({error:"حساب کاربری معتبر نیست؛ دوباره وارد شو."});
+  }
   try { await getSuggestionSettings(); }
   catch { /* Continue with the in-memory fallback when Fikaro is unavailable. */ }
   if (!suggestionsEnabled) return res.status(403).json({error:"بخش پیام‌ها فعلاً بسته است."});
@@ -986,8 +1000,6 @@ app.post("/api/suggestions", async (req,res) => {
   if(recent.length>=4){suggestionRateLimits.set(key,recent);return res.status(429).json({error:"در هر ساعت حداکثر ۴ پیام می‌توانی بفرستی."});}
   if(recent.length && now-recent[recent.length-1]<10000) return res.status(429).json({error:"برای ارسال پیام بعدی کمی صبر کن."});
   const message=String(req.body?.message||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").trim().slice(0,500);
-  const sessionId=readAuthCookie(req);
-  const accountSession=sessionId?authSessions.get(sessionId):null;
   const verifiedName=accountSession?.profile?.display_name;
   const name=verifiedName?sanitizeDisplayName(verifiedName):(String(req.body?.name||"کاربر").replace(/[\u0000-\u001F\u007F]/g,"").trim().slice(0,24)||"کاربر");
   if(message.length<2) return res.status(400).json({error:"پیامت خیلی کوتاه است."});
@@ -1003,9 +1015,7 @@ app.post("/api/suggestions", async (req,res) => {
       return res.status(409).json({error:"این پیام همین تازگی ارسال شده است."});
     }
 
-    const payload = { name, body: message, datetime: now };
-    const userId = String(accountSession?.user?.id || accountSession?.user?.user_id || "");
-    if (userId) payload.user_id = userId;
+    const payload = { name, body: message, datetime: now, user_id: userId };
     const created = await fikaroRequest("/suggestion", {method:"POST", body:payload});
     const item = normalizeSuggestion(created);
     recent.push(now); suggestionRateLimits.set(key,recent);
