@@ -274,10 +274,17 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
   }
 
   try {
-    const existing = await findProfileBy("display_name", username);
-    if (existing) return res.status(409).json({ error: "این نام کاربری قبلاً انتخاب شده است." });
+    // If an earlier attempt created the auth user but failed while creating
+    // the profile, allow the same owner to finish setup by signing in here.
+    try {
+      await fikaroRequest("/auth/signup", { method: "POST", body: { email, password } });
+    } catch (signupError) {
+      const duplicateText = (String(signupError?.code || "") + " " + String(signupError?.detail || "")).toLowerCase();
+      const duplicateAccount = Number(signupError?.status) === 409 ||
+        /already.?exists|already.?registered|duplicate|email_already_exists/.test(duplicateText);
+      if (!duplicateAccount) throw signupError;
+    }
 
-    await fikaroRequest("/auth/signup", { method: "POST", body: { email, password } });
     const loginData = await fikaroRequest("/auth/login", { method: "POST", body: { email, password } });
     const session = normalizeFikaroSession(loginData);
     const userId = String(session.user.id || session.user.user_id || session.user.uid || "");
@@ -285,15 +292,15 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
 
     // Fikaro profile schema has no admin field. Keep profile data limited
     // to supported fields; ownership is checked against OWNER_ADMIN_EMAIL.
-    const profilePayload = { user_id: userId, display_name: username, avatar, bio: "" };
-    await fikaroRequest("/profile", {
-      method: "POST",
-      body: profilePayload
-    });
-
-    // Re-read the profile from the database instead of trusting the POST body
-    // or a response object that may contain unpersisted client-supplied fields.
     session.profile = await findProfileBy("user_id", userId);
+    if (!session.profile) {
+      const existingName = await findProfileBy("display_name", username);
+      if (existingName) return res.status(409).json({ error: "این نام کاربری قبلاً انتخاب شده است." });
+      const profilePayload = { user_id: userId, display_name: username, avatar, bio: "" };
+      await fikaroRequest("/profile", { method: "POST", body: profilePayload });
+      // Confirm the profile was actually persisted before creating a session.
+      session.profile = await findProfileBy("user_id", userId);
+    }
     if (!session.profile) {
       throw Object.assign(new Error("Profile could not be reloaded after creation"), { status: 502 });
     }
