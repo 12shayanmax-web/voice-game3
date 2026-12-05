@@ -136,7 +136,10 @@
         <div id="suggestionAdmin" class="suggestion-admin hidden">
           <h3>مدیریت چت و پیشنهادات</h3><p>برای حذف پیام‌ها یا باز و بسته کردن ارسال پیام، کد مدیریت را وارد کن.</p>
           <div class="admin-login-row"><input id="suggestionAdminCode" type="password" maxlength="100" placeholder="کد مدیریت" autocomplete="off"><button id="loadSuggestionsBtn" class="secondary" type="button">ورود به مدیریت</button></div>
-          <div id="suggestionAdminControls" class="hidden"><button id="toggleSuggestionsBtn" class="secondary" type="button">بستن ارسال پیام‌ها</button></div>
+          <div id="suggestionAdminControls" class="hidden">
+            <button id="toggleSuggestionsBtn" class="secondary" type="button">بستن ارسال پیام‌ها</button>
+            <div class="video-admin-control"><b>مدیریت تماس تصویری</b><button id="toggleVideoCallsBtn" class="secondary" type="button">در حال دریافت وضعیت...</button><small id="videoAdminStatus">فعال یا غیرفعال‌کردن تماس تصویری برای همه روم‌ها</small></div>
+          </div>
           <p id="suggestionAdminStatus" class="suggestion-status" role="status"></p><div id="suggestionList" class="suggestion-list"></div>
         </div>
       </section>
@@ -179,9 +182,24 @@
 
           <div class="controls">
             <button id="micBtn" class="control-btn mic-control">🎙️ <span>میکروفون روشن</span></button>
-            <button id="videoComingSoon" class="video-coming-soon" type="button">▣ تماس تصویری <small>به‌زودی</small></button>
+            <button id="videoComingSoon" class="video-coming-soon" type="button">▣ تماس تصویری</button>
             <div class="voice-quality"><span class="quality-dot"></span><span>حذف اکو و کاهش نویز فعال</span></div>
           </div>
+
+          <section id="videoCallPanel" class="video-call-panel hidden" aria-label="تماس تصویری">
+            <div class="video-panel-heading">
+              <div><b>تماس تصویری گروهی</b><small>تصویر فقط با انتخاب خودت روشن می‌شود؛ حداکثر ۷ نفر</small></div>
+              <span class="video-private-note">خصوصی</span>
+            </div>
+            <div class="video-toolbar">
+              <button id="cameraBtn" class="secondary" type="button">روشن‌کردن دوربین</button>
+              <button id="switchCameraBtn" class="secondary" type="button" disabled>تعویض دوربین</button>
+              <button id="screenShareBtn" class="secondary" type="button">اشتراک‌گذاری صفحه</button>
+              <button id="stopVideoBtn" class="secondary" type="button" disabled>توقف تصویر</button>
+            </div>
+            <div id="remoteVideoGrid" class="video-grid"></div>
+            <p class="video-help">برای فعال‌کردن تصویر، اجازه دوربین را فقط پس از فشردن دکمه روشن‌کردن بده. اشتراک‌گذاری صفحه در بعضی گوشی‌ها پشتیبانی نمی‌شود.</p>
+          </section>
 
           <section class="music-panel">
             <div class="panel-title">
