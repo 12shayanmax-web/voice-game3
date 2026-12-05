@@ -433,8 +433,6 @@ const upload = multer({
 
 const rooms = new Map();
 const suggestionRateLimits = new Map();
-// Video calling is optional and can be disabled by an administrator.
-let videoCallsEnabled = true;
 
 function makeCode() {
   // Avoid confusing characters such as 0/O and 1/I.
@@ -482,7 +480,7 @@ function sendRoomState(code) {
     members: publicMembers(room),
     leaderId: room.leaderId,
     music: room.music,
-    videoCallsEnabled
+    videoCallsEnabled: room.videoCallsEnabled !== false
   });
   broadcastPublicRooms();
 }
@@ -647,7 +645,8 @@ io.on("connection", socket => {
       requests: new Map(),
       micLocks: new Map(),
       leaderId: socket.id,
-      music: null
+      music: null,
+      videoCallsEnabled: true
     });
 
     joinRoom(socket, code, requestedName, reply);
@@ -730,6 +729,20 @@ io.on("connection", socket => {
     target.emit("room-kicked", { message: "لیدر شما را از اتاق خارج کرد." });
     leaveCurrent(target);
     reply?.({ ok: true });
+  });
+
+  socket.on("leader-set-video-enabled", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id || typeof payload.enabled !== "boolean") {
+      return reply?.({ ok: false, error: "فقط لیدر همین روم می‌تواند تماس تصویری را مدیریت کند." });
+    }
+    room.videoCallsEnabled = payload.enabled;
+    sendRoomState(code);
+    if (!room.videoCallsEnabled) {
+      io.to(code).emit("room-video-disabled");
+    }
+    reply?.({ ok: true, enabled: room.videoCallsEnabled });
   });
 
   socket.on("leader-set-mic-lock", (payload = {}, reply) => {
@@ -901,23 +914,6 @@ function checkSuggestionAdmin(req, res) {
   }
   return true;
 }
-
-app.get("/api/video/settings", (_req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.json({ enabled: videoCallsEnabled, maxVideoParticipants: 7 });
-});
-
-app.patch("/api/admin/video/settings", (req, res) => {
-  if (!checkSuggestionAdmin(req, res)) return;
-  if (typeof req.body?.enabled !== "boolean") {
-    return res.status(400).json({ error: "وضعیت ارسالی معتبر نیست." });
-  }
-  videoCallsEnabled = req.body.enabled;
-  io.emit("video-feature-state", { enabled: videoCallsEnabled });
-  for (const code of rooms.keys()) sendRoomState(code);
-  res.set("Cache-Control", "no-store");
-  res.json({ ok: true, enabled: videoCallsEnabled });
-});
 
 function normalizeSuggestion(record) {
   return {
