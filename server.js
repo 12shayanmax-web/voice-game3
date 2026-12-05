@@ -161,7 +161,7 @@ function joinRoom(socket, code, name, reply) {
   }
 
   const cleanName = String(name || "")
-    .replace(/[\\u0000-\\u001f\\u007f]/g, "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
     .trim()
     .slice(0, 24);
   if (!cleanName) {
