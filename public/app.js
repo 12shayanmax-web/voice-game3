@@ -72,7 +72,7 @@ function isLeader() {
 }
 
 function updateLeaderUI() {
-  $("leaderMusicTools").classList.toggle("hidden", !isLeader());
+  $("leaderMusicTools").classList.remove("hidden");
   $("leaderTag").textContent = isLeader() ? "👑 کنترل دست توست" : "کنترل لیدر";
   $("sharedVolume").disabled = !isLeader();
   $("playBtn").disabled = !isLeader() || !musicState;
