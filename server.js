@@ -876,8 +876,8 @@ app.post("/api/music/:code", (req, res) => {
 });
 
 
-// Global community chat is memory-only and resets when this process restarts.
-const publicSuggestions = [];
+// Community suggestions are stored in Fikaro. The open/closed flag remains
+// in memory until a dedicated settings table is added to the project schema.
 let suggestionsEnabled = true;
 
 function checkSuggestionAdmin(req, res) {
@@ -889,11 +889,52 @@ function checkSuggestionAdmin(req, res) {
   }
   return true;
 }
-app.get("/api/suggestions", (_req,res) => {
+
+function normalizeSuggestion(record) {
+  return {
+    id: String(record?.id || ""),
+    name: String(record?.name || "کاربر"),
+    message: String(record?.body || ""),
+    createdAt: Number(record?.datetime) || Date.parse(record?.createdAt || "") || Date.now()
+  };
+}
+
+async function listStoredSuggestions(limit = 100) {
+  const query = new URLSearchParams({ limit: String(limit), sort: "-datetime" });
+  const result = await fikaroRequest("/suggestion?" + query.toString());
+  if (!Array.isArray(result?.data)) {
+    throw Object.assign(new Error("Invalid suggestion list response"), { status: 502 });
+  }
+  return result.data.map(normalizeSuggestion);
+}
+
+function suggestionDbError(res, error) {
+  console.error("Fikaro suggestions request failed:", {
+    status: Number(error?.status) || 0,
+    code: String(error?.code || "")
+  });
+  const status = Number(error?.status) || 0;
+  if (error?.kind === "network" || status >= 500 || status === 402) {
+    return res.status(503).json({error:"فعلاً اتصال به فضای ذخیره‌سازی پیشنهادها برقرار نیست. کمی بعد دوباره تلاش کن."});
+  }
+  if (status === 401 || status === 403) {
+    return res.status(503).json({error:"دسترسی سرور به جدول پیشنهادها تنظیم نیست؛ کلید API و دسترسی جدول را بررسی کن."});
+  }
+  if (status === 429) return res.status(429).json({error:"تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کن."});
+  return res.status(502).json({error:"ذخیره یا دریافت پیشنهادها انجام نشد."});
+}
+
+app.get("/api/suggestions", async (_req,res) => {
   res.set("Cache-Control","no-store");
-  res.json({suggestions:publicSuggestions.slice(-100),enabled:suggestionsEnabled});
+  try {
+    const suggestions = await listStoredSuggestions(100);
+    res.json({suggestions: suggestions.reverse(), enabled:suggestionsEnabled});
+  } catch (error) {
+    suggestionDbError(res,error);
+  }
 });
-app.post("/api/suggestions", (req,res) => {
+
+app.post("/api/suggestions", async (req,res) => {
   if (!suggestionsEnabled) return res.status(403).json({error:"بخش پیام‌ها فعلاً بسته است."});
   if (String(req.body?.website || "").trim()) return res.json({ok:true});
   const now=Date.now(), key=req.ip || "unknown";
@@ -906,26 +947,59 @@ app.post("/api/suggestions", (req,res) => {
   const verifiedName=accountSession?.profile?.display_name;
   const name=verifiedName?sanitizeDisplayName(verifiedName):(String(req.body?.name||"کاربر").replace(/[\u0000-\u001F\u007F]/g,"").trim().slice(0,24)||"کاربر");
   if(message.length<2) return res.status(400).json({error:"پیامت خیلی کوتاه است."});
-  if(publicSuggestions.some(x=>x.message===message && now-x.createdAt<60000)) return res.status(409).json({error:"این پیام همین تازگی ارسال شده است."});
-  const item={id:crypto.randomUUID(),name,message,createdAt:now};
-  publicSuggestions.push(item); if(publicSuggestions.length>200) publicSuggestions.shift();
-  recent.push(now); suggestionRateLimits.set(key,recent); res.json({ok:true,suggestion:item});
+
+  try {
+    const duplicateQuery = new URLSearchParams({
+      "filter[body]": message,
+      "filter[datetime][gte]": String(now - 60000),
+      limit: "1"
+    });
+    const duplicateResult = await fikaroRequest("/suggestion?" + duplicateQuery.toString());
+    if (Array.isArray(duplicateResult?.data) && duplicateResult.data.length) {
+      return res.status(409).json({error:"این پیام همین تازگی ارسال شده است."});
+    }
+
+    const payload = { name, body: message, datetime: now };
+    const userId = String(accountSession?.user?.id || accountSession?.user?.user_id || "");
+    if (userId) payload.user_id = userId;
+    const created = await fikaroRequest("/suggestion", {method:"POST", body:payload});
+    const item = normalizeSuggestion(created);
+    recent.push(now); suggestionRateLimits.set(key,recent);
+    res.status(201).json({ok:true,suggestion:item});
+  } catch (error) {
+    suggestionDbError(res,error);
+  }
 });
-app.get("/api/admin/suggestions",(req,res)=>{
+
+app.get("/api/admin/suggestions", async (req,res)=>{
   if(!checkSuggestionAdmin(req,res)) return;
   res.set("Cache-Control","no-store");
-  res.json({suggestions:[...publicSuggestions].reverse(),enabled:suggestionsEnabled});
+  try {
+    const suggestions = await listStoredSuggestions(100);
+    res.json({suggestions,enabled:suggestionsEnabled});
+  } catch (error) {
+    suggestionDbError(res,error);
+  }
 });
+
 app.patch("/api/admin/suggestions/settings",(req,res)=>{
   if(!checkSuggestionAdmin(req,res)) return;
   if(typeof req.body?.enabled!=="boolean") return res.status(400).json({error:"وضعیت ارسالی معتبر نیست."});
-  suggestionsEnabled=req.body.enabled; res.json({ok:true,enabled:suggestionsEnabled});
+  suggestionsEnabled=req.body.enabled;
+  res.json({ok:true,enabled:suggestionsEnabled});
 });
-app.delete("/api/admin/suggestions/:id",(req,res)=>{
+
+app.delete("/api/admin/suggestions/:id",async (req,res)=>{
   if(!checkSuggestionAdmin(req,res)) return;
-  const i=publicSuggestions.findIndex(x=>x.id===String(req.params.id||""));
-  if(i<0) return res.status(404).json({error:"این پیام پیدا نشد."});
-  publicSuggestions.splice(i,1); res.json({ok:true});
+  const id=String(req.params.id||"");
+  if(!id) return res.status(400).json({error:"شناسه پیام معتبر نیست."});
+  try {
+    await fikaroRequest("/suggestion/" + encodeURIComponent(id), {method:"DELETE"});
+    res.json({ok:true});
+  } catch (error) {
+    if (Number(error?.status) === 404) return res.status(404).json({error:"این پیام پیدا نشد."});
+    suggestionDbError(res,error);
+  }
 });
 
 app.get("/health", (_req, res) => {
