@@ -185,11 +185,16 @@ async function findProfileBy(field, value) {
   return Array.isArray(result?.data) ? result.data[0] || null : null;
 }
 
+function normalizedEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
 function isAccountAdmin(session) {
-  // Admin status must come from the persisted profile returned by Fikaro.
-  // Never infer it from browser input or a temporary registration flag.
-  const profile = session?.profile;
-  return profile?.role === "admin" || profile?.is_admin === true;
+  // Durable owner allowlist lives in the hosting environment, not the
+  // in-memory session or an unsupported custom field in Fikaro's profile.
+  const configuredOwnerEmail = normalizedEmail(process.env.OWNER_ADMIN_EMAIL);
+  const accountEmail = normalizedEmail(session?.user?.email);
+  return !!configuredOwnerEmail && !!accountEmail && accountEmail === configuredOwnerEmail;
 }
 
 function unwrapProfile(result) {
@@ -247,10 +252,13 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
   const ownerCode = String(req.body?.ownerActivationCode || "");
   const wantsAdmin = ownerCode.length > 0;
   if (wantsAdmin && !process.env.OWNER_REGISTRATION_CODE) {
-    return res.status(503).json({ error: "فعال‌سازی حساب مدیریت هنوز در تنظیمات محرمانهٔ سرور راه‌اندازی نشده است." });
+    return res.status(503).json({ error: "رمز فعال‌سازی مدیریت در تنظیمات سرور راه‌اندازی نشده است." });
   }
   if (wantsAdmin && !isValidOwnerActivationCode(ownerCode)) {
     return res.status(403).json({ error: "رمز فعال‌سازی مدیریت اشتباه است." });
+  }
+  if (wantsAdmin && normalizedEmail(process.env.OWNER_ADMIN_EMAIL) !== email) {
+    return res.status(403).json({ error: "ایمیل این حساب با ایمیل مالک تعریف‌شده در تنظیمات سرور یکسان نیست." });
   }
   if (!["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(avatar)) {
     return res.status(400).json({ error: "آواتار انتخاب‌شده معتبر نیست." });
@@ -275,8 +283,9 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
     const userId = String(session.user.id || session.user.user_id || session.user.uid || "");
     if (!userId) throw Object.assign(new Error("Missing user id"), { status: 502 });
 
+    // Fikaro profile schema has no admin field. Keep profile data limited
+    // to supported fields; ownership is checked against OWNER_ADMIN_EMAIL.
     const profilePayload = { user_id: userId, display_name: username, avatar, bio: "" };
-    if (wantsAdmin) profilePayload.role = "admin";
     await fikaroRequest("/profile", {
       method: "POST",
       body: profilePayload
@@ -289,10 +298,7 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
       throw Object.assign(new Error("Profile could not be reloaded after creation"), { status: 502 });
     }
     if (wantsAdmin && !isAccountAdmin(session)) {
-      console.error("Fikaro profile did not persist the admin role for user:", userId);
-      return res.status(503).json({
-        error: "حساب ساخته شد، اما سرویس پروفایل نقش مدیریت را ذخیره نکرد. فعلاً دسترسی مدیریت فعال نشده تا امنیت حساب‌ها حفظ شود."
-      });
+      return res.status(403).json({ error: "حساب ساخته شد، اما مالکیت آن با تنظیمات سرور مطابقت ندارد؛ دسترسی مدیریت فعال نشد." });
     }
     const sessionId = crypto.randomBytes(32).toString("base64url");
     authSessions.set(sessionId, session);
@@ -352,7 +358,7 @@ app.get("/api/admin/users", async (req, res) => {
     const users = result.data.slice(0, 100).map(profile => ({
       username: String(profile?.display_name || "بدون نام"),
       avatar: ["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(profile?.avatar) ? profile.avatar : "avatar_01",
-      isAdmin: profile?.role === "admin" || profile?.is_admin === true
+      isAdmin: String(profile?.user_id || "") === String(session.user?.id || session.user?.user_id || "")
     }));
     res.set("Cache-Control", "no-store");
     res.json({ ok: true, users, limited: result.data.length >= 100 });
@@ -538,7 +544,7 @@ function joinRoom(socket, code, name, reply) {
   socket.data.displayName = cleanName;
   socket.data.uploadToken = crypto.randomBytes(32).toString("hex");
 
-  room.members.set(socket.id, { id: socket.id, name: cleanName, isAdmin: isAccountAdmin({ profile: socket.data.accountProfile }) });
+  room.members.set(socket.id, { id: socket.id, name: cleanName, isAdmin: !!socket.data.accountIsAdmin });
   room.roles ||= new Map();
   if (!room.roles.has(socket.id)) room.roles.set(socket.id, room.leaderId === socket.id ? "leader" : "member");
   socket.emit("room-joined", {
@@ -582,6 +588,7 @@ io.on("connection", socket => {
   const sessionId = readAuthCookie({ headers: socket.handshake.headers });
   const accountSession = sessionId ? authSessions.get(sessionId) : null;
   socket.data.accountProfile = accountSession?.profile || null;
+  socket.data.accountIsAdmin = isAccountAdmin(accountSession);
   socket.data.rateLimits = {};
 
   socket.on("verify-room-admin", (payload = {}, reply) => {
