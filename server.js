@@ -185,9 +185,14 @@ async function findProfileBy(field, value) {
   return Array.isArray(result?.data) ? result.data[0] || null : null;
 }
 
+function isAccountAdmin(session) {
+  return session?.profile?.role === "admin" || session?.profile?.is_admin === true;
+}
+
 function publicAccount(session) {
   return {
     authenticated: true,
+    isAdmin: isAccountAdmin(session),
     user: {
       id: String(session.user?.id || session.user?.user_id || ""),
       email: String(session.user?.email || "")
@@ -198,6 +203,15 @@ function publicAccount(session) {
       bio: String(session.profile?.bio || "")
     }
   };
+}
+
+function isValidOwnerActivationCode(suppliedValue) {
+  const expected = process.env.OWNER_REGISTRATION_CODE || "";
+  const supplied = String(suppliedValue || "");
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 function sameOriginOnly(req, res, next) {
@@ -220,6 +234,14 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
   const password = String(req.body?.password || "");
   const username = String(req.body?.username || "").normalize("NFC").trim().toLocaleLowerCase("en-US");
   const avatar = String(req.body?.avatar || "avatar_01");
+  const ownerCode = String(req.body?.ownerActivationCode || "");
+  const wantsAdmin = ownerCode.length > 0;
+  if (wantsAdmin && !process.env.OWNER_REGISTRATION_CODE) {
+    return res.status(503).json({ error: "فعال‌سازی حساب مدیریت هنوز در تنظیمات محرمانهٔ سرور راه‌اندازی نشده است." });
+  }
+  if (wantsAdmin && !isValidOwnerActivationCode(ownerCode)) {
+    return res.status(403).json({ error: "رمز فعال‌سازی مدیریت اشتباه است." });
+  }
   if (!["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(avatar)) {
     return res.status(400).json({ error: "آواتار انتخاب‌شده معتبر نیست." });
   }
@@ -245,9 +267,10 @@ app.post("/api/auth/register", sameOriginOnly, async (req, res) => {
 
     const profileResult = await fikaroRequest("/profile", {
       method: "POST",
-      body: { user_id: userId, display_name: username, avatar, bio: "" }
+      body: { user_id: userId, display_name: username, avatar, bio: "", role: wantsAdmin ? "admin" : "member" }
     });
     session.profile = profileResult?.data || profileResult;
+    if (wantsAdmin) session.profile.role = "admin";
     const sessionId = crypto.randomBytes(32).toString("base64url");
     authSessions.set(sessionId, session);
     setAuthCookie(req, res, sessionId);
@@ -289,6 +312,29 @@ app.get("/api/auth/me", async (req, res) => {
     res.set("Cache-Control", "no-store");
     res.json(publicAccount(session));
   } catch (error) {
+    safeAuthError(res, error);
+  }
+});
+
+app.get("/api/admin/users", async (req, res) => {
+  try {
+    const session = await getAuthSession(req);
+    if (!session || !isAccountAdmin(session)) {
+      return res.status(403).json({ error: "فقط حساب دارای نشان مدیریت به این بخش دسترسی دارد." });
+    }
+    const result = await fikaroRequest("/profile?limit=100");
+    if (!Array.isArray(result?.data)) {
+      throw Object.assign(new Error("Invalid profile list response"), { status: 502 });
+    }
+    const users = result.data.slice(0, 100).map(profile => ({
+      username: String(profile?.display_name || "بدون نام"),
+      avatar: ["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(profile?.avatar) ? profile.avatar : "avatar_01",
+      isAdmin: profile?.role === "admin" || profile?.is_admin === true
+    }));
+    res.set("Cache-Control", "no-store");
+    res.json({ ok: true, users, limited: result.data.length >= 100 });
+  } catch (error) {
+    if (error?.status === 403 && !error?.code) return res.status(403).json({ error: "دسترسی مدیریت تأیید نشد." });
     safeAuthError(res, error);
   }
 });
@@ -362,6 +408,7 @@ function publicMembers(room) {
     id: member.id,
     name: member.name,
     isLeader: member.id === room.leaderId,
+    isAdmin: !!member.isAdmin,
     role: member.id === room.leaderId ? "leader" : (room.roles?.get(member.id) || "member"),
     micLocked: !!room.micLocks?.get(member.id)
   }));
@@ -468,7 +515,7 @@ function joinRoom(socket, code, name, reply) {
   socket.data.displayName = cleanName;
   socket.data.uploadToken = crypto.randomBytes(32).toString("hex");
 
-  room.members.set(socket.id, { id: socket.id, name: cleanName });
+  room.members.set(socket.id, { id: socket.id, name: cleanName, isAdmin: isAccountAdmin({ profile: socket.data.accountProfile }) });
   room.roles ||= new Map();
   if (!room.roles.has(socket.id)) room.roles.set(socket.id, room.leaderId === socket.id ? "leader" : "member");
   socket.emit("room-joined", {
