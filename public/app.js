@@ -23,6 +23,11 @@ let personalVolume = 1;
 let activeRoom = null;
 let intentionalLeave = false;
 let joining = false;
+let pendingRoomRequests = new Map();
+let publicRoomsRefreshBusy = false;
+let roomAdminCode = "";
+let micLocked = false;
+const deafenedMemberIds = new Set();
 
 const audio = $("audio");
 
@@ -52,6 +57,174 @@ function showError(id, message) {
   $(id).textContent = message || "";
 }
 
+let accountMode = "register";
+let currentAccount = null;
+const inviteParams = new URLSearchParams(location.search);
+let pendingInviteCode = (inviteParams.get("room") || "").toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, "").slice(0, 5);
+let inviteAutoJoinStarted = false;
+
+function maybeAutoJoinInvite() {
+  if (!pendingInviteCode || !currentAccount || inviteAutoJoinStarted) return;
+  inviteAutoJoinStarted = true;
+  $("roomCode").value = pendingInviteCode;
+  showError("homeError", "");
+  const enterFromInvite = () => {
+    if (!currentAccount) return;
+    startRoom("join");
+  };
+  if (socket.connected) enterFromInvite();
+  else socket.once("connect", enterFromInvite);
+}
+
+function setAccountMode(mode) {
+  accountMode = mode === "login" ? "login" : "register";
+  $("showRegister").classList.toggle("active", accountMode === "register");
+  $("showLogin").classList.toggle("active", accountMode === "login");
+  $("accountUsernameWrap").classList.toggle("hidden", accountMode !== "register");
+  $("ownerActivationWrap").classList.toggle("hidden", accountMode !== "register");
+  $("accountSubmit").textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
+  $("accountPassword").autocomplete = accountMode === "register" ? "new-password" : "current-password";
+  $("accountError").textContent = "";
+  if (accountMode === "register") {
+    let seen = false;
+    try { seen = localStorage.getItem("vg-register-notice-v1") === "1"; } catch {}
+    $("registerNotice").classList.toggle("hidden", seen);
+    if (!seen) {
+      try { localStorage.setItem("vg-register-notice-v1", "1"); } catch {}
+    }
+  } else {
+    $("registerNotice").classList.add("hidden");
+  }
+}
+
+function renderAccount(account) {
+  const previousAccountId = currentAccount?.user?.id || "";
+  currentAccount = account?.authenticated ? account : null;
+  $("accountGuest").classList.toggle("hidden", !!currentAccount);
+  $("accountSignedIn").classList.toggle("hidden", !currentAccount);
+  if (currentAccount) {
+    const username = currentAccount.profile?.username || "";
+    $("accountGreeting").textContent = username;
+    $("accountEmailLabel").textContent = currentAccount.user?.email || "";
+    $("accountAvatar").src = "/avatars/" + (["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(currentAccount.profile?.avatar) ? currentAccount.profile.avatar : "avatar_01") + ".svg";
+    $("accountAdminBadge").classList.toggle("hidden", !currentAccount.isAdmin);
+    $("accountAdminPanel").classList.toggle("hidden", !currentAccount.isAdmin);
+    if (currentAccount.isAdmin) loadAccountUsers();
+    $("username").value = username;
+    $("username").readOnly = true;
+    $("username").title = "نام نمایشی از پروفایل حساب کاربری گرفته می‌شود.";
+  } else {
+    $("accountAdminBadge").classList.add("hidden");
+    $("accountAdminPanel").classList.add("hidden");
+    $("username").readOnly = false;
+    $("username").removeAttribute("title");
+  }
+
+  const communityName = $("suggestionName");
+  if (communityName) {
+    communityName.readOnly = !!currentAccount;
+    communityName.placeholder = currentAccount ? "نام کاربری حساب" : "نام نمایشی (اختیاری)";
+    communityName.value = currentAccount ? (currentAccount.profile?.username || "") : "";
+    communityName.title = currentAccount ? "نام حساب تأییدشده قابل تغییر نیست." : "";
+  }
+
+  const nextAccountId = currentAccount?.user?.id || "";
+  if (previousAccountId !== nextAccountId && socket.connected) {
+    // Reconnect so Socket.IO receives the latest same-origin session cookie.
+    socket.disconnect();
+    socket.connect();
+  }
+  if (currentAccount) maybeAutoJoinInvite();
+}
+
+async function loadCurrentAccount() {
+  try {
+    const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (data.unavailable) $("accountError").textContent = (data.heading || "خطا در اتصال به دیتابیس! 😂") + "\n" + (data.error || "");
+      return;
+    }
+    if (data.authenticated) renderAccount(data);
+    else if (pendingInviteCode) {
+      $("accountError").textContent = "برای ورود از طریق لینک دعوت، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو؛ بعد مستقیم وارد همین روم می‌شوی.";
+      $("roomCode").value = pendingInviteCode;
+    }
+  } catch (error) {
+    console.warn("Account session could not be restored:", error);
+  }
+}
+
+$("showRegister").addEventListener("click", () => setAccountMode("register"));
+$("showLogin").addEventListener("click", () => setAccountMode("login"));
+
+$("accountForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const submit = $("accountSubmit");
+  const email = $("accountEmail").value.trim();
+  const password = $("accountPassword").value;
+  const username = $("accountUsername").value.trim();
+  if (accountMode === "register" && !username) {
+    $("accountError").textContent = "نام کاربری الزامی است.";
+    $("accountUsername").focus();
+    return;
+  }
+  submit.disabled = true;
+  submit.textContent = accountMode === "register" ? "در حال ساخت حساب..." : "در حال ورود...";
+  $("accountError").textContent = "";
+  try {
+    const response = await fetch("/api/auth/" + (accountMode === "register" ? "register" : "login"), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email, password, username,
+        avatar: document.querySelector('input[name="accountAvatar"]:checked')?.value || "avatar_01",
+        ownerActivationCode: accountMode === "register" ? $("ownerActivationCode").value : ""
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = data.heading ? data.heading + "\n" + (data.error || "") : (data.error || "عملیات حساب کاربری انجام نشد.");
+      $("accountError").textContent = message;
+      return;
+    }
+    renderAccount(data.account);
+    $("accountPassword").value = "";
+    $("ownerActivationCode").value = "";
+    $("accountError").textContent = "";
+    toast(accountMode === "register" ? "حسابت با موفقیت ساخته شد." : "با موفقیت وارد حساب شدی.");
+  } catch (error) {
+    $("accountError").textContent = "ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
+  } finally {
+    submit.disabled = false;
+    submit.textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
+  }
+});
+
+$("accountLogout").addEventListener("click", async () => {
+  $("accountLogout").disabled = true;
+  try {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    renderAccount(null);
+    $("accountEmail").value = "";
+    $("accountPassword").value = "";
+    $("accountUsername").value = "";
+    $("ownerActivationCode").value = "";
+    toast("از حساب خارج شدی.");
+  } catch {
+    $("accountError").textContent = "خروج از حساب انجام نشد.";
+  } finally {
+    $("accountLogout").disabled = false;
+  }
+});
+
+document.querySelectorAll('input[name="accountAvatar"]').forEach(radio => {
+  radio.addEventListener("change", () => { $("accountAvatarSelect").value = radio.value; });
+});
+setAccountMode("register");
+loadCurrentAccount();
+
 function setBusy(isBusy) {
   joining = isBusy;
   $("createBtn").disabled = isBusy;
@@ -72,7 +245,7 @@ function isLeader() {
 }
 
 function updateLeaderUI() {
-  $("leaderMusicTools").classList.toggle("hidden", !isLeader());
+  $("leaderMusicTools").classList.remove("hidden");
   $("leaderTag").textContent = isLeader() ? "👑 کنترل دست توست" : "کنترل لیدر";
   $("sharedVolume").disabled = !isLeader();
   $("playBtn").disabled = !isLeader() || !musicState;
@@ -82,10 +255,12 @@ function updateLeaderUI() {
 function renderMembers() {
   $("members").replaceChildren();
   $("memberCount").textContent = `${members.length} نفر`;
+  renderRoomJoinRequests();
 
   members.forEach(member => {
     const card = document.createElement("div");
     card.className = "member";
+    card.dataset.memberId = member.id;
 
     const avatar = document.createElement("div");
     avatar.className = "avatar";
@@ -95,18 +270,74 @@ function renderMembers() {
     name.textContent = member.name || "Player";
     card.append(avatar, name);
 
+    if (member.isAdmin) {
+      const adminMark = document.createElement("div");
+      adminMark.className = "room-admin-badge";
+      const image = document.createElement("img");
+      image.src = "/avatars/admin.svg";
+      image.alt = "نشان مدیریت";
+      const label = document.createElement("small");
+      label.textContent = "مدیریت";
+      adminMark.append(image, label);
+      card.append(adminMark);
+    }
+
     if (member.isLeader) {
       const tag = document.createElement("small");
       tag.textContent = "👑 لیدر";
       card.append(tag);
     }
 
-    if (member.id === selfId) {
-      const tag = document.createElement("small");
-      tag.textContent = "شما";
-      card.append(tag);
+    if (member.role === "coadmin" && !member.isLeader) {
+      const roleTag = document.createElement("small");
+      roleTag.textContent = "🛡 کمک‌مدیر";
+      card.append(roleTag);
     }
-
+    if (isLeader() && member.id !== selfId) {
+      const actions = document.createElement("div");
+      actions.className = "member-tools";
+      const select = document.createElement("select");
+      [["member","عضو عادی"],["coadmin","کمک‌مدیر"]].forEach(([value,label]) => {
+        const option = document.createElement("option");
+        option.value = value; option.textContent = label; select.append(option);
+      });
+      select.value = member.role === "coadmin" ? "coadmin" : "member";
+      select.onchange = () => socket.emit("set-member-role", {targetId:member.id, role:select.value}, result => {
+        if (!result?.ok) toast(result?.error || "تغییر نقش انجام نشد.");
+      });
+      const kick = document.createElement("button");
+      kick.type = "button"; kick.className = "member-kick"; kick.textContent = "اخراج";
+      kick.onclick = () => {
+        if (!confirm("این عضو از اتاق خارج شود؟")) return;
+        kick.disabled = true;
+        socket.emit("kick-member", {targetId:member.id}, result => {
+          if (!result?.ok) { kick.disabled = false; toast(result?.error || "اخراج انجام نشد."); }
+        });
+      };
+      const micLock = document.createElement("button");
+      micLock.type = "button"; micLock.className = "member-audio-control";
+      micLock.textContent = member.micLocked ? "بازکردن میکروفون" : "قطع میکروفون";
+      micLock.onclick = () => {
+        micLock.disabled = true;
+        socket.emit("leader-set-mic-lock", { targetId: member.id, locked: !member.micLocked }, result => {
+          micLock.disabled = false;
+          if (!result?.ok) toast(result?.error || "تغییر وضعیت میکروفون انجام نشد.");
+        });
+      };
+      const deafen = document.createElement("button");
+      deafen.type = "button"; deafen.className = "member-audio-control";
+      deafen.textContent = deafenedMemberIds.has(member.id) ? "وصل‌کردن صدای عضو" : "ناشنوا کردن";
+      deafen.setAttribute("aria-pressed", String(deafenedMemberIds.has(member.id)));
+      deafen.onclick = () => {
+        if (deafenedMemberIds.has(member.id)) deafenedMemberIds.delete(member.id);
+        else deafenedMemberIds.add(member.id);
+        const remoteAudio = document.getElementById("audio-" + member.id);
+        if (remoteAudio) remoteAudio.muted = deafenedMemberIds.has(member.id);
+        deafen.textContent = deafenedMemberIds.has(member.id) ? "وصل‌کردن صدای عضو" : "ناشنوا کردن";
+        deafen.setAttribute("aria-pressed", String(deafenedMemberIds.has(member.id)));
+      };
+      actions.append(select, micLock, deafen, kick); card.append(actions);
+    }
     $("members").append(card);
   });
 
@@ -193,6 +424,7 @@ async function prepareMicrophone() {
     const track = micStream.getAudioTracks()[0];
     if (track) {
       track.contentHint = "speech";
+      track.enabled = !micLocked;
       micOn = track.enabled;
     } else {
       throw new Error("No audio track");
@@ -224,6 +456,67 @@ async function enterRoom(code) {
     : "🔇 <span>میکروفون خاموش</span>";
   history.replaceState({}, "", `/?room=${encodeURIComponent(code)}`);
 }
+
+
+const speakingEnergyHistory = new Map();
+let speakingPollBusy = false;
+
+function applySpeakingState(speakingIds) {
+  document.querySelectorAll(".member[data-member-id]").forEach(card => {
+    card.classList.toggle("is-speaking", speakingIds.has(card.dataset.memberId));
+  });
+}
+
+function getEnergyLevel(report, now) {
+  if (Number.isFinite(report.audioLevel)) return report.audioLevel;
+  if (!Number.isFinite(report.totalAudioEnergy) || !Number.isFinite(report.totalSamplesDuration)) return 0;
+
+  const previous = speakingEnergyHistory.get(report.id);
+  speakingEnergyHistory.set(report.id, {
+    energy: report.totalAudioEnergy,
+    duration: report.totalSamplesDuration,
+    at: now
+  });
+  if (!previous || report.totalSamplesDuration <= previous.duration) return 0;
+
+  const energyDelta = Math.max(0, report.totalAudioEnergy - previous.energy);
+  const durationDelta = report.totalSamplesDuration - previous.duration;
+  return Math.sqrt(energyDelta / durationDelta);
+}
+
+async function pollSpeakingMembers() {
+  if (speakingPollBusy || !activeRoom || $("room").classList.contains("hidden")) return;
+  speakingPollBusy = true;
+  const speakingIds = new Set();
+  const now = performance.now();
+
+  try {
+    const checks = [...peers.entries()].map(async ([id, pc]) => {
+      if (!pc || pc.connectionState === "closed") return;
+      try {
+        const stats = await pc.getStats();
+        let remoteLevel = 0;
+        let localLevel = 0;
+        stats.forEach(report => {
+          if (report.kind !== "audio" && report.mediaType !== "audio") return;
+          const level = getEnergyLevel(report, now);
+          if (report.type === "inbound-rtp") remoteLevel = Math.max(remoteLevel, level);
+          if (report.type === "media-source") localLevel = Math.max(localLevel, level);
+        });
+        if (remoteLevel > 0.025) speakingIds.add(id);
+        if (localLevel > 0.025 && micOn) speakingIds.add(selfId);
+      } catch {
+        // Stats are optional; voice and playback must continue if unavailable.
+      }
+    });
+    await Promise.all(checks);
+    applySpeakingState(speakingIds);
+  } finally {
+    speakingPollBusy = false;
+  }
+}
+
+setInterval(pollSpeakingMembers, 500);
 
 function closePeer(id) {
   const pc = peers.get(id);
@@ -322,6 +615,7 @@ function connectPeer(id) {
       remote.setAttribute("aria-label", "صدای عضو اتاق");
       document.body.append(remote);
     }
+    remote.muted = deafenedMemberIds.has(id);
 
     const stream = event.streams?.[0];
     if (stream) {
@@ -483,6 +777,8 @@ socket.on("room-joined", async ({ code, selfId: id, uploadToken: token }) => {
   selfId = id;
   roomCode = code;
   uploadToken = token;
+  activeRoom = { code, name: $("username").value.trim() };
+  intentionalLeave = false;
   await enterRoom(code);
 });
 
@@ -490,7 +786,16 @@ socket.on("room-state", state => {
   const previousLeader = leaderId;
   members = state.members || [];
   leaderId = state.leaderId;
+  if (state.name) $("roomTitle").textContent = state.name;
+  $("roomPrivacyLabel").textContent = state.isPublic ? "• عمومی" : "• خصوصی";
   musicState = state.music || null;
+  micLocked = !!members.find(member => member.id === selfId)?.micLocked;
+  if (micLocked) micOn = false;
+  if (micStream) micStream.getAudioTracks().forEach(track => { track.enabled = !micLocked && micOn; });
+  $("micBtn").disabled = micLocked;
+  $("micBtn").innerHTML = micLocked
+    ? "🔒 <span>میکروفون توسط لیدر بسته شده</span>"
+    : (micOn ? "🎙️ <span>میکروفون روشن</span>" : "🔇 <span>میکروفون خاموش</span>");
 
   renderMembers();
   reconcilePeers();
@@ -505,7 +810,41 @@ socket.on("room-state", state => {
   }
 });
 
-socket.on("peer-left", ({ id }) => closePeer(id));
+socket.on("public-rooms", rooms => renderPublicRooms(rooms));
+socket.on("room-join-request", data => {
+  if (!data?.requester?.id || !isLeader() || data.code !== roomCode) return;
+  pendingRoomRequests.set(data.requester.id, data.requester);
+  renderRoomJoinRequests();
+  toast(`درخواست ورود از ${data.requester.name} دریافت شد.`);
+});
+socket.on("room-request-approved", () => toast("درخواست ورودت تأیید شد؛ در حال ورود..."));
+socket.on("room-request-rejected", () => toast("درخواست ورودت توسط لیدر رد شد."));
+socket.on("peer-left", ({ id }) => { deafenedMemberIds.delete(id); closePeer(id); });
+socket.on("room-notice", data => { if (data?.text) toast(data.text); });
+socket.on("member-mic-lock", data => {
+  micLocked = data?.locked === true;
+  if (micLocked) micOn = false;
+  if (micStream) micStream.getAudioTracks().forEach(track => { track.enabled = !micLocked && micOn; });
+  $("micBtn").disabled = micLocked;
+  $("micBtn").innerHTML = micLocked ? "🔒 <span>میکروفون توسط لیدر بسته شده</span>" : (micOn ? "🎙️ <span>میکروفون روشن</span>" : "🔇 <span>میکروفون خاموش</span>");
+  toast(micLocked ? "لیدر میکروفونت را بست." : "لیدر اجازهٔ استفاده از میکروفون را باز کرد.");
+});
+
+socket.on("room-kicked", data => {
+  intentionalLeave = true;
+  activeRoom = null;
+  roomCode = null;
+  selfId = null;
+  leaderId = null;
+  members = [];
+  musicState = null;
+  cleanupLocalMedia();
+  renderMembers();
+  socket.disconnect();
+  $("room").classList.add("hidden");
+  $("home").classList.remove("hidden");
+  toast(data?.message || "از اتاق خارج شدی.");
+});
 socket.on("signal", handleSignal);
 socket.on("chat-message", message => addMessage(message.name, message.text));
 socket.on("chat-warning", data => toast(data.message || "کمی آهسته‌تر پیام بده."));
@@ -573,6 +912,27 @@ function sendMusic(action, position = audio.currentTime || 0) {
 async function startRoom(action) {
   if (joining) return;
   showError("homeError", "");
+
+  if (!currentAccount) {
+    showError("homeError", "برای ساخت یا ورود به روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو.");
+    $("accountPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("accountEmail").focus({ preventScroll: true });
+    return;
+  }
+
+  const name = $("username").value.trim();
+  if (!name) {
+    showError("homeError", "وارد کردن نام نمایشی الزامی است.");
+    $("username").focus();
+    return;
+  }
+
+  if (action === "join" && !$("roomCode").value.trim()) {
+    showError("homeError", "کد روم را وارد کن.");
+    $("roomCode").focus();
+    return;
+  }
+
   setBusy(true);
 
   try {
@@ -591,15 +951,14 @@ async function startRoom(action) {
       });
     }
 
-    const name = $("username").value.trim() || "Player";
-    const payload = action === "create"
-      ? { name }
-      : { code: $("roomCode").value.trim().toUpperCase(), name };
-
-    if (action === "join" && !payload.code) {
-      showError("homeError", "کد روم را وارد کن.");
+    const wantsPublicRoom = $("publicRoom").checked;
+    if (action === "create" && !wantsPublicRoom && !roomAdminCode) {
+      showError("homeError", "برای ساخت اتاق مخفی، اول کد مدیریت را تأیید کن.");
       return;
     }
+    const payload = action === "create"
+      ? { name, roomName: $("roomName").value.trim(), isPublic: wantsPublicRoom, ...(wantsPublicRoom ? {} : { adminCode: roomAdminCode }) }
+      : { code: $("roomCode").value.trim().toUpperCase(), name };
 
     const eventName = action === "create" ? "create-room" : "join-room";
     const result = await new Promise((resolve, reject) => {
@@ -615,7 +974,11 @@ async function startRoom(action) {
       return;
     }
 
+    intentionalLeave = false;
     activeRoom = { code: result.code, name };
+    pendingInviteCode = "";
+    pendingRoomRequests.clear();
+    renderRoomJoinRequests();
   } catch (error) {
     showError("homeError", error.message || "اتصال انجام نشد.");
   } finally {
@@ -625,6 +988,151 @@ async function startRoom(action) {
 
 $("createBtn").onclick = () => startRoom("create");
 $("joinBtn").onclick = () => startRoom("join");
+
+$("publicRoom").checked = true;
+$("publicRoom").addEventListener("change", async () => {
+  const toggle = $("publicRoom");
+  if (toggle.checked) {
+    roomAdminCode = "";
+    return;
+  }
+  const code = window.prompt("برای فعال‌کردن ساخت اتاق مخفی، کد مدیریت را وارد کن:");
+  if (!code) {
+    toggle.checked = true;
+    return;
+  }
+  toggle.disabled = true;
+  try {
+    if (!socket.connected) await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("اتصال به سرور برقرار نشد.")), 8000);
+      socket.once("connect", () => { clearTimeout(timeout); resolve(); });
+      socket.connect();
+    });
+    const result = await new Promise(resolve => socket.emit("verify-room-admin", { code }, resolve));
+    if (!result?.ok) {
+      roomAdminCode = "";
+      toggle.checked = true;
+      showError("homeError", result?.error || "کد مدیریت تأیید نشد.");
+      return;
+    }
+    roomAdminCode = code;
+    showError("homeError", "");
+  } catch (error) {
+    roomAdminCode = "";
+    toggle.checked = true;
+    showError("homeError", error.message || "بررسی کد مدیریت انجام نشد.");
+  } finally {
+    toggle.disabled = false;
+  }
+});
+
+function renderPublicRooms(rooms) {
+  const host = $("publicRoomsList");
+  if (!host) return;
+  host.replaceChildren();
+  if (!Array.isArray(rooms) || rooms.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "public-rooms-empty";
+    empty.textContent = "فعلاً اتاق عمومی فعالی وجود ندارد.";
+    host.append(empty);
+    return;
+  }
+  rooms.forEach(room => {
+    const card = document.createElement("article");
+    card.className = "public-room-card";
+    const info = document.createElement("div");
+    const title = document.createElement("b");
+    title.textContent = room.name || "اتاق عمومی";
+    const meta = document.createElement("small");
+    meta.textContent = `${room.memberCount} از ${room.capacity} نفر • عمومی`;
+    info.append(title, meta);
+    const request = document.createElement("button");
+    request.type = "button";
+    request.className = "secondary small";
+    request.textContent = "درخواست ورود";
+    request.onclick = () => requestPublicRoom(room.code, request);
+    card.append(info, request);
+    host.append(card);
+  });
+}
+
+async function refreshPublicRooms() {
+  if (publicRoomsRefreshBusy || !socket.connected) return;
+  publicRoomsRefreshBusy = true;
+  try {
+    socket.emit("get-public-rooms", result => {
+      if (result?.ok) renderPublicRooms(result.rooms);
+      publicRoomsRefreshBusy = false;
+    });
+    setTimeout(() => { publicRoomsRefreshBusy = false; }, 5000);
+  } catch {
+    publicRoomsRefreshBusy = false;
+  }
+}
+
+async function requestPublicRoom(code, button) {
+  const name = $("username").value.trim();
+  if (!name) {
+    showError("homeError", "برای درخواست ورود، اول نام نمایشی را بنویس.");
+    $("username").focus();
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "در حال ارسال...";
+  try {
+    if (!socket.connected) await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("اتصال به سرور برقرار نشد.")), 8000);
+      socket.once("connect", () => { clearTimeout(timeout); resolve(); });
+      socket.connect();
+    });
+    const result = await new Promise(resolve => socket.emit("request-room-join", { code, name }, resolve));
+    toast(result?.message || result?.error || "ارسال درخواست انجام نشد.");
+    button.textContent = result?.ok ? "درخواست ارسال شد" : "تلاش دوباره";
+    if (!result?.ok) button.disabled = false;
+  } catch (error) {
+    toast(error.message || "ارسال درخواست انجام نشد.");
+    button.disabled = false;
+    button.textContent = "درخواست ورود";
+  }
+}
+
+function renderRoomJoinRequests() {
+  const panel = $("roomJoinRequests");
+  const list = $("roomJoinRequestsList");
+  if (!panel || !list) return;
+  panel.classList.toggle("hidden", !isLeader() || pendingRoomRequests.size === 0);
+  list.replaceChildren();
+  pendingRoomRequests.forEach(requester => {
+    const row = document.createElement("div");
+    row.className = "room-join-request-item";
+    const label = document.createElement("span");
+    label.textContent = requester.name;
+    const approve = document.createElement("button");
+    approve.type = "button"; approve.className = "request-approve"; approve.textContent = "تأیید";
+    const reject = document.createElement("button");
+    reject.type = "button"; reject.className = "request-reject"; reject.textContent = "رد";
+    const respond = (accepted, button) => {
+      approve.disabled = reject.disabled = true;
+      socket.emit("respond-room-join", { code: roomCode, targetId: requester.id, approve: accepted }, result => {
+        if (result?.ok) {
+          pendingRoomRequests.delete(requester.id);
+          renderRoomJoinRequests();
+        } else {
+          approve.disabled = reject.disabled = false;
+          toast(result?.error || "بررسی درخواست انجام نشد.");
+        }
+      });
+    };
+    approve.onclick = () => respond(true, approve);
+    reject.onclick = () => respond(false, reject);
+    row.append(label, approve, reject);
+    list.append(row);
+  });
+}
+
+$("refreshPublicRooms")?.addEventListener("click", refreshPublicRooms);
+refreshPublicRooms();
+setInterval(refreshPublicRooms, 7000);
 
 $("roomCode").addEventListener("input", () => {
   $("roomCode").value = $("roomCode").value.toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, "").slice(0, 5);
@@ -644,6 +1152,7 @@ $("copyInvite").onclick = async () => {
 };
 
 $("micBtn").onclick = async () => {
+  if (micLocked) { toast("میکروفونت فعلاً توسط لیدر بسته شده است."); return; }
   if (!micStream) {
     const ready = await prepareMicrophone();
     if (!ready) return;
@@ -661,6 +1170,8 @@ $("micBtn").onclick = async () => {
 function cleanupLocalMedia() {
   [...peers.keys()].forEach(closePeer);
   peers.clear();
+  speakingEnergyHistory.clear();
+  applySpeakingState(new Set());
 
   if (micStream) {
     micStream.getTracks().forEach(track => track.stop());
@@ -668,6 +1179,8 @@ function cleanupLocalMedia() {
   }
 
   micOn = false;
+  micLocked = false;
+  deafenedMemberIds.clear();
   uploadToken = null;
 }
 
@@ -707,22 +1220,39 @@ $("musicFile").onchange = async event => {
   const form = new FormData();
   form.append("music", file);
 
+  const progress = $("uploadProgress");
+  const progressText = $("uploadProgressText");
+  progress?.classList.remove("hidden");
+  if (progress) progress.value = 0;
+  if (progressText) progressText.textContent = "در حال آماده‌سازی: " + file.name + " • " + (file.size / 1024 / 1024).toFixed(2) + " MB";
   try {
-    const response = await fetch(`/api/music/${encodeURIComponent(roomCode)}`, {
-      method: "POST",
-      headers: {
-        "x-socket-id": selfId,
-        "x-upload-token": uploadToken
-      },
-      body: form
+    const data = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/music/" + encodeURIComponent(roomCode));
+      xhr.setRequestHeader("x-socket-id", selfId);
+      xhr.setRequestHeader("x-upload-token", uploadToken);
+      xhr.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.round(event.loaded / event.total * 100);
+        if (progress) progress.value = percent;
+        if (progressText) progressText.textContent = "آپلود " + percent + "% • " + file.name;
+      };
+      xhr.onload = () => {
+        let body = {};
+        try { body = JSON.parse(xhr.responseText || "{}"); } catch {}
+        if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(body.error || "آپلود ناموفق بود."));
+        resolve(body);
+      };
+      xhr.onerror = () => reject(new Error("ارتباط هنگام آپلود قطع شد."));
+      xhr.onabort = () => reject(new Error("آپلود لغو شد."));
+      xhr.send(form);
     });
-
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "آپلود ناموفق بود.");
-
+    if (progress) progress.value = 100;
+    if (progressText) progressText.textContent = "آپلود کامل شد: " + file.name;
     toast("آهنگ آپلود شد.");
     loadMusic(data.music);
   } catch (error) {
+    if (progressText) progressText.textContent = "آپلود ناموفق بود.";
     showError("musicError", error.message || "آپلود ناموفق بود.");
   } finally {
     event.target.value = "";
@@ -778,9 +1308,8 @@ document.addEventListener("pointerdown", () => {
   });
 }, { passive: true });
 
-const params = new URLSearchParams(location.search);
-if (params.get("room")) {
-  $("roomCode").value = params.get("room").toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, "").slice(0, 5);
+if (pendingInviteCode) {
+  $("roomCode").value = pendingInviteCode;
 }
 
 
@@ -822,9 +1351,59 @@ async function loadAdminSuggestions(){
   }catch(err){adminStatus.textContent=err.message||"خطا در دریافت پیام‌ها.";adminStatus.style.color="#ff91a1";adminControls.classList.add("hidden");}
 }
 $("loadSuggestionsBtn")?.addEventListener("click",loadAdminSuggestions);adminCodeInput?.addEventListener("keydown",e=>{if(e.key==="Enter")loadAdminSuggestions();});
+
+async function loadAccountUsers() {
+  const status = $("accountAdminStatus");
+  const list = $("accountUsersList");
+  const button = $("refreshAccountUsers");
+  if (!currentAccount?.isAdmin || !status || !list) return;
+  if (button) button.disabled = true;
+  status.textContent = "در حال دریافت فهرست پروفایل‌ها...";
+  list.replaceChildren();
+  try {
+    const response = await fetch("/api/admin/users", { credentials: "same-origin", cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "دریافت فهرست کاربران انجام نشد.");
+    $("accountAdminCount").textContent = data.users.length + " پروفایل";
+    data.users.forEach(user => {
+      const card = document.createElement("article");
+      card.className = "account-user-card";
+      const avatar = document.createElement("img");
+      avatar.src = "/avatars/" + (["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(user.avatar) ? user.avatar : "avatar_01") + ".svg";
+      avatar.alt = "آواتار " + user.username;
+      const name = document.createElement("b");
+      name.textContent = user.username;
+      const role = document.createElement("span");
+      role.className = user.isAdmin ? "user-role-admin" : "user-role-member";
+      role.textContent = user.isAdmin ? "مدیریت" : "عضو";
+      card.append(avatar, name);
+      if (user.isAdmin) {
+        const mark = document.createElement("img");
+        mark.src = "/avatars/admin.svg";
+        mark.alt = "نشان مدیریت";
+        mark.className = "user-admin-mark";
+        card.append(mark);
+      }
+      card.append(role);
+      list.append(card);
+    });
+    status.textContent = data.limited ? "۱۰۰ پروفایل نخست نمایش داده شده‌اند؛ برای فهرست کامل باید صفحه‌بندی سرویس فعال شود." : (data.users.length ? "فهرست با موفقیت به‌روز شد." : "هنوز پروفایلی ثبت نشده است.");
+    status.style.color = "#55dfbd";
+  } catch (error) {
+    status.textContent = error.message || "خطا در دریافت پروفایل‌ها.";
+    status.style.color = "#ff91a1";
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+$("refreshAccountUsers")?.addEventListener("click", loadAccountUsers);
 toggleSuggestionsBtn?.addEventListener("click",async()=>{try{const enabled=!suggestionChatEnabled;const r=await fetch("/api/admin/suggestions/settings",{method:"PATCH",headers:{"Content-Type":"application/json","x-admin-code":suggestionAdminCode},body:JSON.stringify({enabled})});const d=await r.json();if(!r.ok)throw new Error(d.error||"تغییر وضعیت انجام نشد.");suggestionChatEnabled=d.enabled;toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"ارسال پیام‌ها باز شد.":"ارسال پیام‌ها بسته شد.";adminStatus.style.color="#55dfbd";await refreshPublicSuggestions();}catch(err){adminStatus.textContent=err.message;adminStatus.style.color="#ff91a1";}});
 if (socket.connected) {
   const dot = $("connectionDot");
   if (dot) dot.className = "connected";
   if ($("connectionStatus")) $("connectionStatus").textContent = "متصل به سرور";
 }
+
+
+// Video calling is intentionally marked as coming soon until its WebRTC video path is implemented and tested.
+$("videoComingSoon")?.addEventListener("click", () => toast("تماس تصویری به‌زودی اضافه می‌شود."));
