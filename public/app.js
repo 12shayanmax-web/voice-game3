@@ -15,6 +15,11 @@ let leaderId = null;
 let uploadToken = null;
 let micStream = null;
 let micOn = false;
+let cameraStream = null;
+let screenStream = null;
+let videoCallsEnabled = true;
+let currentFacingMode = "user";
+const remoteMediaStreams = new Map();
 let peers = new Map();
 let members = [];
 let musicState = null;
@@ -593,6 +598,11 @@ function connectPeer(id) {
       tuneAudioSender(sender);
     });
   }
+  const outgoingVideo = getOutgoingVideoTrack();
+  if (outgoingVideo) {
+    const sourceStream = screenStream || cameraStream;
+    if (sourceStream) pc.addTrack(outgoingVideo, sourceStream);
+  }
 
   pc.onicecandidate = event => {
     if (event.candidate && socket.connected) {
@@ -621,6 +631,15 @@ function connectPeer(id) {
   };
 
   pc.ontrack = event => {
+    let stream = remoteMediaStreams.get(id);
+    if (!stream) {
+      stream = new MediaStream();
+      remoteMediaStreams.set(id, stream);
+    }
+    if (!stream.getTracks().some(track => track.id === event.track.id)) {
+      stream.addTrack(event.track);
+    }
+
     let remote = document.getElementById("audio-" + id);
     if (!remote) {
       remote = document.createElement("audio");
@@ -632,21 +651,15 @@ function connectPeer(id) {
       document.body.append(remote);
     }
     remote.muted = deafenedMemberIds.has(id);
+    remote.srcObject = stream;
+    remote.play().catch(() => {});
 
-    const stream = event.streams?.[0];
-    if (stream) {
-      remote.srcObject = stream;
-    } else {
-      const current = remote.srcObject || new MediaStream();
-      if (!current.getTracks().some(track => track.id === event.track.id)) {
-        current.addTrack(event.track);
-      }
-      remote.srcObject = current;
+    if (event.track.kind === "video") {
+      ensureRemoteVideoTile(id, stream);
+      event.track.onended = () => updateRemoteVideoTile(id, stream);
     }
-
-    remote.play().catch(() => {
-      toast("برای شنیدن صدای اعضا، یک بار صفحه را لمس کن.");
-    });
+    event.track.onmute = () => updateRemoteVideoTile(id, stream);
+    event.track.onunmute = () => updateRemoteVideoTile(id, stream);
   };
 
   async function attemptIceRestart() {
@@ -802,6 +815,8 @@ socket.on("room-state", state => {
   const previousLeader = leaderId;
   members = state.members || [];
   leaderId = state.leaderId;
+  videoCallsEnabled = state.videoCallsEnabled !== false;
+  updateVideoControls();
   if (state.name) $("roomTitle").textContent = state.name;
   $("roomPrivacyLabel").textContent = state.isPublic ? "• عمومی" : "• خصوصی";
   musicState = state.music || null;
@@ -826,6 +841,11 @@ socket.on("room-state", state => {
   }
 });
 
+socket.on("video-feature-state", data => {
+  videoCallsEnabled = data?.enabled === true;
+  updateVideoControls();
+  if (!videoCallsEnabled) stopAllLocalVideo();
+});
 socket.on("public-rooms", rooms => renderPublicRooms(rooms));
 socket.on("room-join-request", data => {
   if (!data?.requester?.id || !isLeader() || data.code !== roomCode) return;
@@ -1188,6 +1208,10 @@ function cleanupLocalMedia() {
   peers.clear();
   speakingEnergyHistory.clear();
   applySpeakingState(new Set());
+  stopAllLocalVideo();
+  remoteMediaStreams.clear();
+  $("remoteVideoGrid")?.replaceChildren();
+  document.querySelectorAll('audio[id^="audio-"]').forEach(node => node.remove());
 
   if (micStream) {
     micStream.getTracks().forEach(track => track.stop());
@@ -1365,10 +1389,43 @@ async function loadAdminSuggestions(){
   adminStatus.textContent="در حال بررسی کد...";
   try{const r=await fetch("/api/admin/suggestions",{headers:{"x-admin-code":suggestionAdminCode},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"ورود ناموفق بود.");
     adminControls.classList.remove("hidden");toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"بخش پیام‌ها باز است.":"بخش پیام‌ها بسته است.";adminStatus.style.color="#55dfbd";suggestionList.replaceChildren();
+    await loadVideoAdminSettings();
     d.suggestions.forEach(item=>{const card=document.createElement("article");card.className="suggestion-admin-item";const msg=document.createElement("p");msg.textContent=item.message;const meta=document.createElement("small");meta.textContent=(item.name||"کاربر")+" • "+new Date(item.createdAt).toLocaleString("fa-IR");const del=document.createElement("button");del.type="button";del.className="admin-delete";del.textContent="حذف پیام";del.onclick=async()=>{if(!confirm("این پیام حذف شود؟"))return;del.disabled=true;try{const dr=await fetch("/api/admin/suggestions/"+encodeURIComponent(item.id),{method:"DELETE",headers:{"x-admin-code":suggestionAdminCode}});const dd=await dr.json();if(!dr.ok)throw new Error(dd.error||"حذف انجام نشد.");card.remove();lastSuggestionSignature="";await refreshPublicSuggestions();}catch(err){del.disabled=false;adminStatus.textContent=err.message;}};card.append(msg,meta,del);suggestionList.append(card);});
     if(!d.suggestions.length)adminStatus.textContent="هنوز پیامی ثبت نشده است.";
   }catch(err){adminStatus.textContent=err.message||"خطا در دریافت پیام‌ها.";adminStatus.style.color="#ff91a1";adminControls.classList.add("hidden");}
 }
+async function loadVideoAdminSettings() {
+  const button = $("toggleVideoCallsBtn"), status = $("videoAdminStatus");
+  if (!button || !suggestionAdminCode) return;
+  try {
+    const response = await fetch("/api/video/settings", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "وضعیت تماس تصویری دریافت نشد.");
+    videoCallsEnabled = data.enabled !== false;
+    button.textContent = videoCallsEnabled ? "غیرفعال‌کردن تماس تصویری" : "فعال‌کردن تماس تصویری";
+    status.textContent = videoCallsEnabled ? "تماس تصویری برای همه روم‌ها فعال است." : "تماس تصویری برای همه روم‌ها غیرفعال است.";
+    updateVideoControls();
+  } catch (error) { status.textContent = error.message; }
+}
+$("toggleVideoCallsBtn")?.addEventListener("click", async () => {
+  const button = $("toggleVideoCallsBtn"), status = $("videoAdminStatus");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/admin/video/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-code": suggestionAdminCode },
+      body: JSON.stringify({ enabled: !videoCallsEnabled })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "تغییر وضعیت تماس تصویری انجام نشد.");
+    videoCallsEnabled = data.enabled === true;
+    button.textContent = videoCallsEnabled ? "غیرفعال‌کردن تماس تصویری" : "فعال‌کردن تماس تصویری";
+    status.textContent = videoCallsEnabled ? "تماس تصویری فعال شد." : "تماس تصویری غیرفعال شد.";
+    updateVideoControls();
+    if (!videoCallsEnabled) await stopAllLocalVideo();
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $("loadSuggestionsBtn")?.addEventListener("click",loadAdminSuggestions);adminCodeInput?.addEventListener("keydown",e=>{if(e.key==="Enter")loadAdminSuggestions();});
 
 async function loadAccountUsers() {
@@ -1424,5 +1481,202 @@ if (socket.connected) {
 }
 
 
-// Video calling is intentionally marked as coming soon until its WebRTC video path is implemented and tested.
-$("videoComingSoon")?.addEventListener("click", () => toast("تماس تصویری به‌زودی اضافه می‌شود."));
+// Optional WebRTC video: camera is off until the user explicitly enables it.
+function getOutgoingVideoTrack() {
+  return screenStream?.getVideoTracks()[0] || cameraStream?.getVideoTracks()[0] || null;
+}
+
+function ensureLocalVideoTile() {
+  const grid = $("remoteVideoGrid");
+  if (!grid) return null;
+  let tile = $("localVideoTile");
+  if (!tile) {
+    tile = document.createElement("article");
+    tile.id = "localVideoTile";
+    tile.className = "video-tile local-video-tile";
+    const video = document.createElement("video");
+    video.id = "localVideoPreview";
+    video.autoplay = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    const label = document.createElement("span");
+    label.textContent = "تصویر شما";
+    tile.append(video, label);
+    grid.prepend(tile);
+  }
+  return tile;
+}
+
+function ensureRemoteVideoTile(id, stream) {
+  const grid = $("remoteVideoGrid");
+  if (!grid) return;
+  let tile = document.getElementById("video-tile-" + id);
+  if (!tile) {
+    tile = document.createElement("article");
+    tile.id = "video-tile-" + id;
+    tile.className = "video-tile";
+    const video = document.createElement("video");
+    video.id = "remote-video-" + id;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    const label = document.createElement("span");
+    label.textContent = members.find(member => member.id === id)?.name || "عضو روم";
+    tile.append(video, label);
+    grid.append(tile);
+  }
+  const video = tile.querySelector("video");
+  if (video.srcObject !== stream) video.srcObject = stream;
+  updateRemoteVideoTile(id, stream);
+}
+
+function updateRemoteVideoTile(id, stream) {
+  const tile = document.getElementById("video-tile-" + id);
+  if (!tile) return;
+  const hasLiveVideo = stream.getVideoTracks().some(track => track.readyState === "live" && track.enabled && !track.muted);
+  tile.classList.toggle("video-paused", !hasLiveVideo);
+  tile.querySelector("span").textContent = hasLiveVideo
+    ? (members.find(member => member.id === id)?.name || "عضو روم")
+    : ((members.find(member => member.id === id)?.name || "عضو روم") + " • دوربین خاموش");
+}
+
+function updateLocalVideoPreview() {
+  const track = getOutgoingVideoTrack();
+  const tile = $("localVideoTile");
+  if (!track) {
+    tile?.remove();
+    return;
+  }
+  const localTile = ensureLocalVideoTile();
+  const video = $("localVideoPreview");
+  const stream = screenStream || cameraStream;
+  if (video && stream) {
+    if (video.srcObject !== stream) video.srcObject = stream;
+    video.play().catch(() => {});
+  }
+  if (localTile) localTile.classList.toggle("video-paused", !track.enabled);
+}
+
+function updateVideoControls() {
+  const start = $("videoComingSoon");
+  const panel = $("videoCallPanel");
+  if (!start || !panel) return;
+  start.disabled = !videoCallsEnabled;
+  start.innerHTML = videoCallsEnabled ? "▣ تماس تصویری" : "▣ تماس تصویری غیرفعال";
+  if (!videoCallsEnabled) panel.classList.add("hidden");
+  const inRoom = !!roomCode;
+  ["cameraBtn", "switchCameraBtn", "screenShareBtn", "stopVideoBtn"].forEach(id => {
+    const button = $(id);
+    if (button) button.disabled = !videoCallsEnabled || !inRoom;
+  });
+  const cameraButton = $("cameraBtn");
+  if (cameraButton) cameraButton.textContent = cameraStream ? "خاموش‌کردن دوربین" : "روشن‌کردن دوربین";
+  const switchButton = $("switchCameraBtn");
+  if (switchButton) switchButton.disabled = !videoCallsEnabled || !cameraStream;
+  const stopButton = $("stopVideoBtn");
+  if (stopButton) stopButton.disabled = !cameraStream && !screenStream;
+}
+
+async function replaceOutgoingVideoTrack(track, stream) {
+  const jobs = [];
+  peers.forEach(pc => {
+    const sender = pc.getSenders().find(item => item.track?.kind === "video" || item._voiceVideoSender);
+    if (sender) {
+      sender._voiceVideoSender = true;
+      jobs.push(sender.replaceTrack(track || null));
+    } else if (track && stream) {
+      const senderNew = pc.addTrack(track, stream);
+      senderNew._voiceVideoSender = true;
+    }
+  });
+  await Promise.all(jobs);
+}
+
+async function startCamera() {
+  if (!videoCallsEnabled) return toast("تماس تصویری توسط مدیر غیرفعال شده است.");
+  if (!roomCode) return toast("ابتدا وارد یک روم شو.");
+  if (members.length > 7) return toast("تماس تصویری حداکثر برای ۷ نفر فعال است؛ گفت‌وگوی صوتی همچنان برقرار می‌ماند.");
+  if (!navigator.mediaDevices?.getUserMedia) return toast("دسترسی دوربین در این مرورگر پشتیبانی نمی‌شود.");
+  try {
+    const next = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: currentFacingMode }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 20, max: 24 } }
+    });
+    const old = cameraStream;
+    cameraStream = next;
+    const track = next.getVideoTracks()[0];
+    if (!track) throw new Error("دوربین تصویری ارائه نکرد.");
+    track.contentHint = "motion";
+    await replaceOutgoingVideoTrack(screenStream?.getVideoTracks()[0] || track, screenStream || cameraStream);
+    old?.getTracks().forEach(item => item.stop());
+    updateLocalVideoPreview();
+    updateVideoControls();
+  } catch (error) {
+    console.warn("Camera start failed:", error);
+    toast(error.name === "NotAllowedError" ? "اجازه دسترسی به دوربین داده نشد." : "دوربین آماده نشد؛ دسترسی مرورگر یا دوربین را بررسی کن.");
+  }
+}
+
+async function switchCamera() {
+  if (!cameraStream) return toast("ابتدا دوربین را روشن کن.");
+  currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+  await startCamera();
+}
+
+async function startScreenShare() {
+  if (!videoCallsEnabled) return toast("تماس تصویری توسط مدیر غیرفعال شده است.");
+  if (!roomCode) return toast("ابتدا وارد یک روم شو.");
+  if (members.length > 7) return toast("اشتراک‌گذاری تصویری حداکثر برای ۷ نفر فعال است.");
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    return toast("اشتراک‌گذاری صفحه در این مرورگر یا دستگاه پشتیبانی نمی‌شود.");
+  }
+  try {
+    const next = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 12, max: 15 } }, audio: false });
+    const track = next.getVideoTracks()[0];
+    if (!track) throw new Error("صفحه‌ای برای اشتراک‌گذاری انتخاب نشد.");
+    screenStream?.getTracks().forEach(item => item.stop());
+    screenStream = next;
+    track.contentHint = "detail";
+    track.onended = () => stopScreenShare();
+    await replaceOutgoingVideoTrack(track, screenStream);
+    updateLocalVideoPreview();
+    updateVideoControls();
+  } catch (error) {
+    if (error.name !== "NotAllowedError") console.warn("Screen share failed:", error);
+    toast(error.name === "NotAllowedError" ? "اشتراک‌گذاری لغو شد یا اجازه داده نشد." : "اشتراک‌گذاری صفحه شروع نشد.");
+  }
+}
+
+async function stopScreenShare() {
+  if (!screenStream) return;
+  const old = screenStream;
+  screenStream = null;
+  old.getTracks().forEach(track => { track.onended = null; track.stop(); });
+  const cameraTrack = cameraStream?.getVideoTracks()[0] || null;
+  await replaceOutgoingVideoTrack(cameraTrack, cameraStream);
+  updateLocalVideoPreview();
+  updateVideoControls();
+}
+
+async function stopAllLocalVideo() {
+  const camera = cameraStream, screen = screenStream;
+  cameraStream = null;
+  screenStream = null;
+  [camera, screen].filter(Boolean).forEach(stream => stream.getTracks().forEach(track => { track.onended = null; track.stop(); }));
+  await replaceOutgoingVideoTrack(null, null).catch(() => {});
+  $("localVideoTile")?.remove();
+  updateVideoControls();
+}
+
+$("videoComingSoon")?.addEventListener("click", () => {
+  if (!videoCallsEnabled) return toast("تماس تصویری توسط مدیر غیرفعال شده است.");
+  $("videoCallPanel")?.classList.toggle("hidden");
+});
+$("cameraBtn")?.addEventListener("click", () => cameraStream ? stopAllLocalVideo() : startCamera());
+$("switchCameraBtn")?.addEventListener("click", switchCamera);
+$("screenShareBtn")?.addEventListener("click", startScreenShare);
+$("stopVideoBtn")?.addEventListener("click", stopAllLocalVideo);
+fetch("/api/video/settings", { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(data => {
+  if (data) { videoCallsEnabled = data.enabled !== false; updateVideoControls(); }
+}).catch(error => console.warn("Video settings unavailable:", error));
