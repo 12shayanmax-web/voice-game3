@@ -1285,3 +1285,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* Fresh intro screen and status labels */
+.splash {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(214,255,87,.12), transparent 25%),
+    #080d0c;
+  color: #eff8ec;
+}
+.splash-mark {
+  display: grid;
+  place-items: center;
+  color: #10180e;
+  background: linear-gradient(145deg, #e4ff8a, #a9e33b);
+  border: 1px solid rgba(214,255,87,.55);
+  box-shadow: 0 0 55px rgba(214,255,87,.2);
+}
+.splash strong { color: #e6ff9e; letter-spacing: 5px; }
+.splash span { color: #9eafa2; }
+.register-notice { border-color: rgba(214,255,87,.25); background: rgba(214,255,87,.07); color: #e0f6a0; }
+.owner-activation-wrap { border-color: rgba(214,255,87,.16); }
+.room-join-requests { border-color: rgba(214,255,87,.18); background: rgba(214,255,87,.035); }
+.upload-progress { accent-color: var(--acid); }
