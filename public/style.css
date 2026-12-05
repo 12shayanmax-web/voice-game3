@@ -1599,3 +1599,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .video-tile { min-height:110px; }
 }
 
+
+/* Video lives inside the existing voice controls */
+.controls .video-call-panel { width:100%; box-sizing:border-box; margin:10px 0 2px; }
+.leader-video-setting { display:flex; align-items:center; flex-wrap:wrap; gap:9px; width:100%; margin-top:12px; padding-top:12px; border-top:1px solid rgba(193,226,198,.12); }
+.leader-video-setting b { color:#d8f39a; font-size:12px; }
+.leader-video-setting button { min-height:36px; padding:7px 12px; }
+.leader-video-setting small { flex-basis:100%; color:#9aafa0; font-size:10px; line-height:1.8; }
