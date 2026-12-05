@@ -1472,3 +1472,61 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .hero-copy .eyebrow { justify-content: center; }
   .public-rooms-panel, .suggestion-card { width: 100%; }
 }
+
+
+/* Desktop layout refinement: compact, balanced and less vertically stretched */
+@media (min-width: 1000px) {
+  .shell { width: min(1440px, calc(100% - 88px)); }
+  .topbar { min-height: 64px; }
+  .home {
+    grid-template-columns: minmax(0, .92fr) minmax(470px, 1.08fr);
+    grid-template-areas:
+      "hero join"
+      "rooms suggestions";
+    column-gap: 22px;
+    row-gap: 16px;
+    padding: 18px 0 10px;
+  }
+  .hero-copy { padding: 12px 8px 12px 0; }
+  .hero-copy h1 { font-size: clamp(38px, 3.2vw, 50px); line-height: 1.28; margin: 11px 0; }
+  .hero-description { font-size: 12px; line-height: 1.8; max-width: 540px; }
+  .hero-highlights { margin-top: 16px; gap: 7px; }
+  .highlight { padding: 8px 7px; gap: 7px; }
+  .highlight-icon { width: 27px; height: 27px; border-radius: 9px; }
+  .join-card { padding: 18px 22px 16px; }
+  .card-heading { margin-bottom: 12px; }
+  .card-heading h2 { font-size: 21px; }
+  .account-panel { margin: 10px 0 12px; padding: 11px 13px; }
+  .account-heading { margin-bottom: 7px; }
+  .account-heading p { font-size: 9px; }
+  .account-form { gap: 5px; margin-top: 8px; }
+  .account-tabs { padding: 3px; }
+  .account-tab { padding: 6px; }
+  .animal-avatar-grid { gap: 5px; }
+  .animal-avatar-option { padding: 4px; }
+  .join-card > label { margin-top: 5px; margin-bottom: 4px; }
+  .join-card > input { padding-top: 9px; padding-bottom: 9px; }
+  .join-card > #createBtn { margin-top: 7px; }
+  .join-card .split { margin: 8px 0; }
+  .public-rooms-panel, .suggestion-card { padding: 15px; }
+  .public-rooms-list { max-height: 170px; }
+  .suggestion-card { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: 14px; }
+  .suggestion-heading { gap: 9px; }
+  .suggestion-heading p { font-size: 9px; }
+  .suggestion-chat-messages { min-height: 88px; max-height: 150px; }
+  .suggestion-form textarea { min-height: 52px; }
+  .suggestion-admin-wrap { margin-top: 5px; }
+  .home-footnote { margin: 3px 0; }
+  .footer { min-height: 48px; margin-top: 3px; padding: 7px 0; }
+}
+.splash strong {
+  max-width: min(88vw, 720px);
+  padding: 0 18px;
+  color: #e6ff9e;
+  font-size: clamp(17px, 2.2vw, 25px);
+  line-height: 1.8;
+  letter-spacing: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.splash span { font-size: 12px; letter-spacing: .2px; }
