@@ -102,41 +102,6 @@ function renderMembers() {
     }
 
     if (member.role === "coadmin" && !member.isLeader) {
-      const tag = document.createElement("small");
-      tag.textContent = "🛡 کمک‌مدیر";
-      card.append(tag);
-    }
-    if (member.id === selfId) {
-      const tag = document.createElement("small");
-      tag.textContent = "شما";
-      card.append(tag);
-    }
-    if (isLeader() && member.id !== selfId) {
-      const tools = document.createElement("div");
-      tools.className = "member-tools";
-      const role = document.createElement("select");
-      role.setAttribute("aria-label", "نقش عضو");
-      [["member","عضو عادی"],["coadmin","کمک‌مدیر"]].forEach(([value,label]) => {
-        const option = document.createElement("option");
-        option.value = value; option.textContent = label; role.append(option);
-      });
-      role.value = member.role === "coadmin" ? "coadmin" : "member";
-      role.onchange = () => socket.emit("set-member-role", {targetId:member.id, role:role.value}, result => {
-        if (!result?.ok) toast(result?.error || "تغییر نقش انجام نشد.");
-      });
-      const kick = document.createElement("button");
-      kick.type = "button"; kick.className = "member-kick"; kick.textContent = "اخراج";
-      kick.onclick = () => {
-        if (!confirm("این عضو از اتاق خارج شود؟")) return;
-        kick.disabled = true;
-        socket.emit("kick-member", {targetId:member.id}, result => {
-          if (!result?.ok) { kick.disabled = false; toast(result?.error || "اخراج انجام نشد."); }
-        });
-      };
-      tools.append(role,kick); card.append(tools);
-    }
-
-    if (member.role === "coadmin" && !member.isLeader) {
       const roleTag = document.createElement("small");
       roleTag.textContent = "🛡 کمک‌مدیر";
       card.append(roleTag);
