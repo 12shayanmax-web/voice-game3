@@ -610,9 +610,12 @@ socket.on("room-state", state => {
   $("roomPrivacyLabel").textContent = state.isPublic ? "• عمومی" : "• خصوصی";
   musicState = state.music || null;
   micLocked = !!members.find(member => member.id === selfId)?.micLocked;
+  if (micLocked) micOn = false;
   if (micStream) micStream.getAudioTracks().forEach(track => { track.enabled = !micLocked && micOn; });
   $("micBtn").disabled = micLocked;
-  if (micLocked) { micOn = false; $("micBtn").innerHTML = "🔒 <span>میکروفون توسط لیدر بسته شده</span>"; }
+  $("micBtn").innerHTML = micLocked
+    ? "🔒 <span>میکروفون توسط لیدر بسته شده</span>"
+    : (micOn ? "🎙️ <span>میکروفون روشن</span>" : "🔇 <span>میکروفون خاموش</span>");
 
   renderMembers();
   reconcilePeers();
@@ -636,7 +639,7 @@ socket.on("room-join-request", data => {
 });
 socket.on("room-request-approved", () => toast("درخواست ورودت تأیید شد؛ در حال ورود..."));
 socket.on("room-request-rejected", () => toast("درخواست ورودت توسط لیدر رد شد."));
-socket.on("peer-left", ({ id }) => closePeer(id));
+socket.on("peer-left", ({ id }) => { deafenedMemberIds.delete(id); closePeer(id); });
 socket.on("room-notice", data => { if (data?.text) toast(data.text); });
 socket.on("member-mic-lock", data => {
   micLocked = data?.locked === true;
