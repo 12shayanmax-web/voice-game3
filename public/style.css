@@ -1530,3 +1530,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   text-wrap: balance;
 }
 .splash span { font-size: 12px; letter-spacing: .2px; }
+
+
+/* Experimental V3 splash tagline */
+.splash-tagline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px;
+  direction: ltr;
+}
+.splash-tagline-en {
+  color: #f7f5ff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 700;
+  letter-spacing: .045em;
+  line-height: 1.2;
+  text-shadow: 0 5px 30px rgba(145, 116, 255, .24);
+}
+.splash-tagline-en span { color: #a48aff; }
+.splash-tagline-fa {
+  color: #aab5cb;
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.8;
+}
+@media (max-width: 480px) {
+  .splash-tagline-en { font-size: 25px; }
+  .splash-tagline-fa { font-size: 10px; }
+}
