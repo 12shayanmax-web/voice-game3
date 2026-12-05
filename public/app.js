@@ -88,7 +88,7 @@ function renderAccount(account) {
     const username = currentAccount.profile?.username || "";
     $("accountGreeting").textContent = username;
     $("accountEmailLabel").textContent = currentAccount.user?.email || "";
-    $("accountAvatar").src = "/avatars/" + (currentAccount.profile?.avatar || "avatar_01") + ".svg";
+    $("accountAvatar").src = "/avatars/" + (["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(currentAccount.profile?.avatar) ? currentAccount.profile.avatar : "avatar_01") + ".svg";
     $("username").value = username;
     $("username").readOnly = true;
     $("username").title = "نام نمایشی از پروفایل حساب کاربری گرفته می‌شود.";
