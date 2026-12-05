@@ -269,3 +269,156 @@ input[type="range"]:disabled { cursor: not-allowed; opacity: .35; }
 
 .upload-progress { display:block; width:100%; height:7px; margin-top:10px; accent-color:#9474ff; }
 .upload-progress-text { display:block; min-height:16px; margin-top:5px; color:#aab6cd; font-size:10px; }
+
+
+/* Voice Game visual refresh — blue-led palette, clearer surfaces and message cards */
+:root {
+  --bg: #071321;
+  --panel: rgba(12, 27, 47, .92);
+  --panel-soft: rgba(17, 39, 65, .88);
+  --line: rgba(116, 180, 239, .19);
+  --line-strong: rgba(116, 180, 239, .32);
+  --text: #f2f8ff;
+  --muted: #9db2c9;
+  --purple: #987cff;
+  --blue: #399cff;
+  --mint: #51dfc0;
+  --danger: #ff8296;
+}
+body {
+  background:
+    radial-gradient(ellipse at 12% 2%, rgba(32, 132, 224, .24), transparent 38%),
+    radial-gradient(ellipse at 88% 40%, rgba(87, 83, 190, .14), transparent 35%),
+    linear-gradient(145deg, #06111f 0%, #091a2c 52%, #081321 100%);
+}
+.ambient-one { background:#258fff; opacity:.13; }
+.ambient-two { background:#25d5c2; opacity:.08; }
+.topbar { border-bottom-color:rgba(110, 178, 236, .15); }
+.brand-icon, .card-orb, .music-art {
+  background:linear-gradient(145deg,#36b6ff 0%,#347ee9 58%,#8067e8 100%);
+  box-shadow:0 10px 30px rgba(37,139,239,.28);
+}
+.brand-name b { color:#70c8ff; }
+.eyebrow { color:#77caff; }
+.hero-copy h1 span {
+  background:linear-gradient(95deg,#79d5ff 0%,#68aaff 52%,#b39aff 100%);
+  background-clip:text;-webkit-background-clip:text;
+}
+.highlight-icon { background:rgba(45,151,237,.12);border-color:rgba(83,177,247,.22); }
+.join-card {
+  border-color:rgba(83,169,244,.28);
+  background:linear-gradient(145deg,rgba(17,44,72,.97),rgba(10,25,44,.97));
+  box-shadow:0 26px 85px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.join-card::before { background:rgba(44,157,255,.22); }
+.primary {
+  background:linear-gradient(105deg,#168ee9,#347cf0 60%,#7868e8);
+  box-shadow:0 11px 28px rgba(30,132,235,.25);
+}
+.secondary {
+  background:linear-gradient(135deg,rgba(35,112,177,.24),rgba(98,91,178,.19));
+  border-color:rgba(104,180,244,.27);
+}
+.suggestion-card {
+  border-color:rgba(103,177,237,.22);
+  background:linear-gradient(115deg,rgba(14,39,65,.92),rgba(17,29,53,.88));
+  box-shadow:0 18px 48px rgba(0,0,0,.14);
+}
+.suggestion-icon { background:rgba(42,151,226,.16);border-color:rgba(92,184,245,.25); }
+.suggestion-admin {
+  border-color:rgba(91,169,232,.28);
+  background:linear-gradient(145deg,rgba(13,34,57,.98),rgba(12,25,45,.98));
+}
+.main-panel,.chat-panel {
+  border-color:rgba(105,175,232,.22);
+  background:linear-gradient(150deg,rgba(13,31,52,.96),rgba(10,23,41,.95));
+  box-shadow:0 20px 58px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.025);
+}
+.music-panel {
+  border-color:rgba(74,157,224,.22);
+  background:linear-gradient(145deg,rgba(9,26,46,.98),rgba(15,31,54,.96));
+}
+.title-mark { background:#6e8bff;box-shadow:0 0 13px rgba(91,143,255,.7); }
+.music-mark { background:#38b9ff;box-shadow:0 0 13px rgba(56,185,255,.7); }
+.chat-mark { background:#55dfc0; }
+.control-btn {
+  background:linear-gradient(105deg,#168ee9,#347cf0 65%,#7668e9);
+  box-shadow:0 8px 22px rgba(31,130,220,.18);
+}
+.play-btn,.chat-form button {
+  background:linear-gradient(140deg,#27aaf2,#397ff0 62%,#7d6de9);
+  box-shadow:0 7px 20px rgba(42,137,231,.24);
+}
+.avatar { background:linear-gradient(145deg,#1eabed,#3479dc 65%,#806be9); }
+.member {
+  border-color:rgba(108,178,235,.23);
+  background:linear-gradient(150deg,rgba(27,57,88,.78),rgba(15,35,59,.9));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+  transition:transform .18s ease,border-color .18s ease,background .18s ease;
+}
+.member:hover { transform:translateY(-3px);border-color:rgba(93,190,255,.5); }
+.member-tools select,.member-kick { border-color:rgba(112,177,229,.25); }
+.member-tools select { background:#102b47; }
+.message {
+  max-width:min(94%, 440px);
+  padding:11px 14px;
+  margin:2px 0;
+  border:1px solid rgba(93,169,232,.28);
+  border-radius:15px 15px 5px 15px;
+  background:linear-gradient(135deg,rgba(27,73,112,.54),rgba(28,47,83,.52));
+  box-shadow:0 5px 16px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.035);
+}
+.message b { color:#83cfff;font-size:10px;margin-bottom:5px; }
+.message p { color:#eff7ff;line-height:1.95; }
+.messages { gap:13px;padding:17px 5px; }
+.suggestion-chat-messages { gap:11px;padding:12px 3px; }
+.suggestion-chat-messages .suggestion-admin-item {
+  display:block;
+  padding:12px 14px;
+  margin:1px 0;
+  border:1px solid rgba(100,174,232,.27);
+  border-radius:13px;
+  background:linear-gradient(135deg,rgba(25,65,101,.52),rgba(26,42,73,.56));
+  box-shadow:0 5px 15px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.035);
+}
+.suggestion-chat-messages .suggestion-admin-item b {
+  display:inline-block;
+  color:#83cfff;
+  margin-bottom:6px;
+  font-size:11px;
+}
+.suggestion-chat-messages .suggestion-admin-item small {
+  float:left;
+  color:#8ea8c3;
+  font-size:9px;
+}
+.suggestion-chat-messages .suggestion-admin-item p {
+  margin:0;
+  padding-top:7px;
+  border-top:1px solid rgba(130,190,235,.13);
+  color:#edf6ff;
+  line-height:1.95;
+  overflow-wrap:anywhere;
+}
+.suggestion-form textarea,.suggestion-form input:not(.suggestion-honeypot),
+.admin-login-row input,.join-card input,.join-row input,.chat-form input {
+  border-color:rgba(106,174,229,.25);
+  background:rgba(5,17,31,.78);
+}
+.suggestion-form textarea:focus,.suggestion-form input:focus,
+.admin-login-row input:focus {
+  border-color:rgba(67,174,255,.8);
+  box-shadow:0 0 0 3px rgba(40,151,235,.14);
+}
+.admin-toggle { border-color:rgba(102,177,235,.28);background:rgba(27,91,143,.2); }
+.footer { border-top-color:rgba(105,175,232,.15); }
+.footer-brand { color:#70c8ff; }
+.toast { border-color:rgba(105,180,238,.28);background:rgba(9,28,48,.97); }
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible {
+  outline:2px solid rgba(92,190,255,.85);
+  outline-offset:2px;
+}
+@media (max-width:640px) {
+  .message { max-width:100%; }
+  .suggestion-chat-messages .suggestion-admin-item { padding:11px 12px; }
+}
