@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-6">
+  <link rel="stylesheet" href="/style.css?v=20261205-7">
 </head>
 <body>
   <div id="splash" class="splash"><div class="splash-mark">♫</div><strong>VOICE GAME</strong><span>ساخته شده توسط شایان</span></div>
@@ -51,6 +51,9 @@
         </div>
         <label for="username">اسم نمایشی</label>
         <input id="username" maxlength="24" placeholder="نام نمایشی خودت" autocomplete="nickname" required>
+        <label for="roomName">نام اتاق (اختیاری)</label>
+        <input id="roomName" maxlength="24" placeholder="مثلاً دورهمی دوستان">
+        <label class="public-room-toggle"><input id="publicRoom" type="checkbox"> نمایش اتاق در فهرست عمومی و نیاز به تأیید لیدر برای ورود</label>
         <button id="createBtn" class="primary">
           <span>＋</span> ساخت روم جدید
         </button>
@@ -62,6 +65,11 @@
         <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۵ نفر</p>
         <p id="homeError" class="error" role="alert"></p>
       </div>
+
+      <section class="public-rooms-panel" aria-labelledby="publicRoomsTitle">
+        <div class="public-rooms-heading"><div><span class="eyebrow">DISCOVER ROOMS</span><h2 id="publicRoomsTitle">اتاق‌های عمومی</h2><p>برای ورود، درخواستت را برای لیدر بفرست.</p></div><button id="refreshPublicRooms" class="secondary small" type="button">به‌روزرسانی</button></div>
+        <div id="publicRoomsList" class="public-rooms-list"><p class="public-rooms-empty">در حال دریافت اتاق‌ها...</p></div>
+      </section>
 
       <section class="suggestion-card" aria-labelledby="suggestionTitle">
         <div class="suggestion-heading"><div class="suggestion-icon">💬</div><div>
@@ -97,8 +105,8 @@
       <div class="room-head">
         <div>
           <div class="eyebrow">YOUR PRIVATE ROOM</div>
-          <h2>اتاق گفت‌وگو</h2>
-          <p>کد اتاق: <strong id="roomCodeLabel"></strong> <span class="room-secure">• خصوصی</span></p>
+          <h2 id="roomTitle">اتاق گفت‌وگو</h2>
+          <p>کد اتاق: <strong id="roomCodeLabel"></strong> <span id="roomPrivacyLabel" class="room-secure">• خصوصی</span></p>
         </div>
         <div class="room-actions">
           <button id="copyInvite" class="secondary small">⧉ کپی لینک دعوت</button>
@@ -115,6 +123,9 @@
           <div id="members" class="members">
             <div class="member-placeholder">در حال آماده‌سازی اتاق...</div>
           </div>
+          <section id="roomJoinRequests" class="room-join-requests hidden">
+            <h3>درخواست‌های ورود</h3><div id="roomJoinRequestsList"></div>
+          </section>
 
           <div class="controls">
             <button id="micBtn" class="control-btn mic-control">🎙️ <span>میکروفون روشن</span></button>
@@ -181,6 +192,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-6"></script>
+  <script src="/app.js?v=20261205-7"></script>
 </body>
 </html>
