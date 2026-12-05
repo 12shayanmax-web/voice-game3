@@ -81,6 +81,7 @@ function setAccountMode(mode) {
 }
 
 function renderAccount(account) {
+  const previousAccountId = currentAccount?.user?.id || "";
   currentAccount = account?.authenticated ? account : null;
   $("accountGuest").classList.toggle("hidden", !!currentAccount);
   $("accountSignedIn").classList.toggle("hidden", !currentAccount);
@@ -95,6 +96,21 @@ function renderAccount(account) {
   } else {
     $("username").readOnly = false;
     $("username").removeAttribute("title");
+  }
+
+  const communityName = $("suggestionName");
+  if (communityName) {
+    communityName.readOnly = !!currentAccount;
+    communityName.placeholder = currentAccount ? "نام کاربری حساب" : "نام نمایشی (اختیاری)";
+    communityName.value = currentAccount ? (currentAccount.profile?.username || "") : "";
+    communityName.title = currentAccount ? "نام حساب تأییدشده قابل تغییر نیست." : "";
+  }
+
+  const nextAccountId = currentAccount?.user?.id || "";
+  if (previousAccountId !== nextAccountId && socket.connected) {
+    // Reconnect so Socket.IO receives the latest same-origin session cookie.
+    socket.disconnect();
+    socket.connect();
   }
 }
 
