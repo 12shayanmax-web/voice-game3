@@ -570,6 +570,8 @@ socket.on("room-joined", async ({ code, selfId: id, uploadToken: token }) => {
   selfId = id;
   roomCode = code;
   uploadToken = token;
+  activeRoom = { code, name: $("username").value.trim() };
+  intentionalLeave = false;
   await enterRoom(code);
 });
 
