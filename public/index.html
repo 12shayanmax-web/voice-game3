@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="theme-color" content="#080d0c">
   <meta name="description" content="Voice Game؛ اتاق صوتی خصوصی برای صحبت، چت و گوش‌دادن گروهی به موسیقی.">
-  <title>Voice Game | اتاق صوتی دوستانه</title>
+  <title>Voice Game — نیو فیس شده</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-1">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=20261205-23">
 </head>
 <body>
+  <div id="splash" class="splash"><div class="splash-mark">♫</div><div class="splash-tagline"><strong class="splash-tagline-en">Beyond The Game<span>.</span></strong><small class="splash-tagline-fa" lang="fa" dir="rtl">فراتر از دنیای بازی.</small></div><span>VOICE GAME • ساخته شده توسط شایان</span></div>
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
@@ -23,15 +24,17 @@
       </a>
       <div class="topbar-right">
         <span class="connection-pill"><i id="connectionDot"></i><span id="connectionStatus">آمادهٔ اتصال</span></span>
-        <span class="topbar-caption">فضای خصوصی برای جمع دوستان</span>
+        <span class="topbar-caption">فضای تازه برای دورهمی‌های صوتی</span>
+        <span class="new-face-pill">نیو فیس شده</span>
+        <span class="version-pill" aria-label="نسخه آزمایشی سه">نسخه آزمایشی <b>v3</b></span>
       </div>
     </header>
 
     <section id="home" class="home">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> YOUR CREW. YOUR SPACE.</div>
-        <h1>دور هم جمع شید،<br><span>صدا و لحظه‌هاتون رو شریک بشید.</span></h1>
-        <p class="hero-description">یک اتاق بساز، لینک دعوت رو بفرست و با دوستات حرف بزن، چت کن و موسیقی گوش بده.</p>
+        <div class="eyebrow"><span class="eyebrow-line"></span> NEW LOOK • NEW EXPERIENCE</div>
+        <h1>یه فضای تازه،<br><span>برای دورهمی‌های صوتی شما.</span></h1>
+        <p class="hero-description">Voice Game با چهره‌ای کاملاً تازه برگشته؛ اتاق بساز، دوستات رو دعوت کن، گفت‌وگو کن و موسیقی رو کنار هم بشنو.</p>
         <div class="hero-highlights">
           <div class="highlight"><span class="highlight-icon">🎙️</span><span><b>گفت‌وگوی صوتی</b><small>ارتباط مستقیم بین اعضا</small></span></div>
           <div class="highlight"><span class="highlight-icon">🎵</span><span><b>موسیقی مشترک</b><small>کنترل پخش توسط لیدر</small></span></div>
@@ -43,11 +46,58 @@
         <div class="card-orb">♫</div>
         <div class="card-heading">
           <span class="eyebrow">LET'S CONNECT</span>
+          <span class="version-pill card-version">نسخه آزمایشی <b>v3</b></span>
           <h2>شروع یک دورهمی</h2>
-          <p>نامت رو بنویس و وارد اتاق شو.</p>
+          <p>برای ساخت یا ورود به روم، حساب کاربری لازم است.</p>
         </div>
+        <section id="accountPanel" class="account-panel" aria-labelledby="accountTitle">
+          <div class="account-heading"><div><span class="eyebrow">YOUR ACCOUNT</span><h3 id="accountTitle">حساب کاربری</h3><p>با ایمیل وارد شو تا نام کاربری‌ات روی دستگاه‌های مختلف همراهت باشد.</p></div><span class="account-icon">♙</span></div>
+          <div id="accountGuest">
+            <div class="account-tabs">
+              <button id="showRegister" type="button" class="account-tab active">ثبت‌نام</button>
+              <button id="showLogin" type="button" class="account-tab">ورود</button>
+            </div>
+            <p id="registerNotice" class="register-notice hidden">یه بار می‌تونی ثبت‌نام کنی‌ها؛ <strong>الکی پول ندادم</strong> این قسمت رو بیارم!</p>
+            <form id="accountForm" class="account-form">
+              <div id="accountUsernameWrap">
+                <label for="accountUsername">نام کاربری یکتا</label>
+                <input id="accountUsername" maxlength="24" minlength="3" placeholder="مثلاً Shayan_ZP" autocomplete="username">
+                <small>۳ تا ۲۴ نویسه؛ بدون فاصله</small>
+                <label for="accountAvatarSelect">انتخاب حیوان پروفایل</label>
+                <div class="animal-avatar-grid">
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_01" checked><img src="/avatars/avatar_01.svg" alt="گربه"><span>گربه</span></label>
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_02"><img src="/avatars/avatar_02.svg" alt="روباه"><span>روباه</span></label>
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_03"><img src="/avatars/avatar_03.svg" alt="پاندا"><span>پاندا</span></label>
+                  <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_04"><img src="/avatars/avatar_04.svg" alt="گرگ"><span>گرگ</span></label>
+                </div>
+                <input id="accountAvatarSelect" type="hidden" value="avatar_01">
+                <div id="ownerActivationWrap" class="owner-activation-wrap">
+                  <label for="ownerActivationCode">رمز فعال‌سازی مدیریت (اختیاری)</label>
+                  <input id="ownerActivationCode" type="password" maxlength="128" placeholder="فقط در صورت داشتن رمز مدیریت" autocomplete="off">
+                  <small>با واردکردن رمز صحیح، نشان اختصاصی مدیریت به حساب متصل می‌شود.</small>
+                </div>
+              </div>
+              <label for="accountEmail">ایمیل</label>
+              <input id="accountEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required>
+              <label for="accountPassword">رمز عبور</label>
+              <input id="accountPassword" type="password" minlength="8" maxlength="128" placeholder="حداقل ۸ نویسه" autocomplete="new-password" required>
+              <button id="accountSubmit" class="primary account-submit" type="submit">ساخت حساب</button>
+            </form>
+            <p id="accountError" class="account-error" role="alert" aria-live="polite"></p>
+          </div>
+          <div id="accountSignedIn" class="account-signed-in hidden">
+            <img class="account-avatar" id="accountAvatar" src="/avatars/avatar_01.svg" alt="آواتار حساب">
+            <div class="account-user-meta"><strong id="accountGreeting">کاربر</strong><small id="accountEmailLabel"></small><span>حساب متصل است</span></div>
+            <div id="accountAdminBadge" class="account-admin-badge hidden"><img src="/avatars/admin.svg" alt="نشان اختصاصی مدیریت"><b>مدیریت</b></div>
+            <button id="accountLogout" class="secondary small" type="button">خروج از حساب</button>
+          </div>
+        </section>
         <label for="username">اسم نمایشی</label>
-        <input id="username" maxlength="24" placeholder="مثلاً Player" autocomplete="nickname">
+        <input id="username" maxlength="24" placeholder="نام نمایشی خودت" autocomplete="nickname" required>
+        <label for="roomName">نام اتاق (اختیاری)</label>
+        <input id="roomName" maxlength="24" placeholder="مثلاً دورهمی دوستان">
+        <label class="public-room-toggle"><input id="publicRoom" type="checkbox" checked> نمایش اتاق در فهرست عمومی و نیاز به تأیید لیدر برای ورود</label>
+        <p class="room-privacy-note">ساخت اتاق مخفی فقط با کد مدیریت امکان‌پذیر است.</p>
         <button id="createBtn" class="primary">
           <span>＋</span> ساخت روم جدید
         </button>
@@ -56,9 +106,14 @@
           <input id="roomCode" maxlength="5" placeholder="کد ۵ رقمی روم" autocomplete="off" aria-label="کد روم">
           <button id="joinBtn" class="secondary">ورود <span>←</span></button>
         </div>
-        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۵ نفر</p>
+        <p class="capacity-note"><span>●</span> هر اتاق حداکثر ۱۰ نفر</p>
         <p id="homeError" class="error" role="alert"></p>
       </div>
+
+      <section class="public-rooms-panel" aria-labelledby="publicRoomsTitle">
+        <div class="public-rooms-heading"><div><span class="eyebrow">DISCOVER ROOMS</span><h2 id="publicRoomsTitle">اتاق‌های عمومی</h2><p>برای ورود، درخواستت را برای لیدر بفرست.</p></div><button id="refreshPublicRooms" class="secondary small" type="button">به‌روزرسانی</button></div>
+        <div id="publicRoomsList" class="public-rooms-list"><p class="public-rooms-empty">در حال دریافت اتاق‌ها...</p></div>
+      </section>
 
       <section class="suggestion-card" aria-labelledby="suggestionTitle">
         <div class="suggestion-heading"><div class="suggestion-icon">💬</div><div>
@@ -81,9 +136,18 @@
         <div id="suggestionAdmin" class="suggestion-admin hidden">
           <h3>مدیریت چت و پیشنهادات</h3><p>برای حذف پیام‌ها یا باز و بسته کردن ارسال پیام، کد مدیریت را وارد کن.</p>
           <div class="admin-login-row"><input id="suggestionAdminCode" type="password" maxlength="100" placeholder="کد مدیریت" autocomplete="off"><button id="loadSuggestionsBtn" class="secondary" type="button">ورود به مدیریت</button></div>
-          <div id="suggestionAdminControls" class="hidden"><button id="toggleSuggestionsBtn" class="secondary" type="button">بستن ارسال پیام‌ها</button></div>
+          <div id="suggestionAdminControls" class="hidden">
+            <button id="toggleSuggestionsBtn" class="secondary" type="button">بستن ارسال پیام‌ها</button>
+            <div class="video-admin-control"><b>مدیریت تماس تصویری</b><button id="toggleVideoCallsBtn" class="secondary" type="button">در حال دریافت وضعیت...</button><small id="videoAdminStatus">فعال یا غیرفعال‌کردن تماس تصویری برای همه روم‌ها</small></div>
+          </div>
           <p id="suggestionAdminStatus" class="suggestion-status" role="status"></p><div id="suggestionList" class="suggestion-list"></div>
         </div>
+      </section>
+      <section id="accountAdminPanel" class="account-admin-panel hidden" aria-labelledby="accountAdminTitle">
+        <div class="account-admin-heading"><div><span class="eyebrow">OWNER CONSOLE</span><h2 id="accountAdminTitle">مدیریت کاربران</h2><p>فهرست پروفایل‌های ثبت‌شده در Voice Game</p></div><img src="/avatars/admin.svg" alt="نشان مدیریت"></div>
+        <div class="account-admin-toolbar"><span id="accountAdminCount">فهرست کاربران</span><button id="refreshAccountUsers" class="secondary small" type="button">به‌روزرسانی</button></div>
+        <p id="accountAdminStatus" class="suggestion-status" role="status" aria-live="polite"></p>
+        <div id="accountUsersList" class="account-users-list"></div>
       </section>
       <div class="home-footnote">
         <span>🔒</span> اتاق‌ها با کد دعوت ساخته می‌شن؛ کد رو فقط با دوستات به اشتراک بذار.
@@ -94,8 +158,8 @@
       <div class="room-head">
         <div>
           <div class="eyebrow">YOUR PRIVATE ROOM</div>
-          <h2>اتاق گفت‌وگو</h2>
-          <p>کد اتاق: <strong id="roomCodeLabel"></strong> <span class="room-secure">• خصوصی</span></p>
+          <h2 id="roomTitle">اتاق گفت‌وگو</h2>
+          <p>کد اتاق: <strong id="roomCodeLabel"></strong> <span id="roomPrivacyLabel" class="room-secure">• خصوصی</span></p>
         </div>
         <div class="room-actions">
           <button id="copyInvite" class="secondary small">⧉ کپی لینک دعوت</button>
@@ -112,9 +176,27 @@
           <div id="members" class="members">
             <div class="member-placeholder">در حال آماده‌سازی اتاق...</div>
           </div>
+          <section id="roomJoinRequests" class="room-join-requests hidden">
+            <h3>درخواست‌های ورود</h3><div id="roomJoinRequestsList"></div>
+          </section>
 
           <div class="controls">
             <button id="micBtn" class="control-btn mic-control">🎙️ <span>میکروفون روشن</span></button>
+            <button id="videoComingSoon" class="video-coming-soon" type="button">▣ نمایش تصویر اعضا</button>
+            <section id="videoCallPanel" class="video-call-panel hidden" aria-label="تصویر اعضای تماس صوتی">
+            <div class="video-panel-heading">
+              <div><b>تماس تصویری گروهی</b><small>تصویر فقط با انتخاب خودت روشن می‌شود؛ حداکثر ۷ نفر</small></div>
+              <span class="video-private-note">خصوصی</span>
+            </div>
+            <div class="video-toolbar">
+              <button id="cameraBtn" class="secondary" type="button">روشن‌کردن دوربین</button>
+              <button id="switchCameraBtn" class="secondary" type="button" disabled>تعویض دوربین</button>
+              <button id="screenShareBtn" class="secondary" type="button">اشتراک‌گذاری صفحه</button>
+              <button id="stopVideoBtn" class="secondary" type="button" disabled>توقف تصویر</button>
+            </div>
+            <div id="remoteVideoGrid" class="video-grid"></div>
+            <p class="video-help">تصویر اختیاری است. دوربین فقط پس از انتخاب خودت روشن می‌شود؛ حداکثر ۷ نفر. اشتراک‌گذاری صفحه به پشتیبانی دستگاه و مرورگر بستگی دارد.</p>
+            </section>
             <div class="voice-quality"><span class="quality-dot"></span><span>حذف اکو و کاهش نویز فعال</span></div>
           </div>
 
@@ -144,7 +226,12 @@
             </div>
             <div id="leaderMusicTools" class="leader-tools hidden">
               <label class="upload-btn">＋ انتخاب آهنگ MP3<input id="musicFile" type="file" accept=".mp3,audio/mpeg"></label>
-              <span>حداکثر حجم: ۲۰ مگابایت</span>
+              <span>اعضا می‌توانند آهنگ بفرستند؛ پخش دست لیدر است • حداکثر ۲۰ مگابایت</span><progress id="uploadProgress" class="upload-progress hidden" max="100" value="0"></progress><small id="uploadProgressText" class="upload-progress-text" aria-live="polite"></small>
+              <div class="leader-video-setting">
+                <b>مدیریت روم</b>
+                <button id="toggleRoomVideoBtn" class="secondary" type="button">غیرفعال‌کردن تصویر اعضا</button>
+                <small id="roomVideoAdminStatus">فعال‌سازی تصویر برای اعضای همین روم</small>
+              </div>
             </div>
             <p id="musicError" class="error" role="alert"></p>
           </section>
@@ -169,14 +256,14 @@
     <footer class="footer">
       <span class="footer-brand">VOICE GAME</span>
       <span class="footer-separator">•</span>
-      <span>نسخهٔ بهینه‌شده</span>
+      <span>نیو فیس شده ✦ نسخهٔ تازه</span>
       <span class="footer-spacer"></span>
-      <span>ساخته‌شده برای دورهمی‌های دوستانه</span>
+      <span>ساخته شده توسط Shayan_ZP</span>
     </footer>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-1"></script>
+  <script src="/app.js?v=20261205-23"></script>
 </body>
 </html>

@@ -1,0 +1,24 @@
+name: Validate Voice Game
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/voice-game-v3]
+
+jobs:
+  syntax-and-install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server syntax
+        run: node --check server.js
+      - name: Check browser script syntax
+        run: node --check public/app.js
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
