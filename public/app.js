@@ -65,6 +65,7 @@ function setAccountMode(mode) {
   $("showRegister").classList.toggle("active", accountMode === "register");
   $("showLogin").classList.toggle("active", accountMode === "login");
   $("accountUsernameWrap").classList.toggle("hidden", accountMode !== "register");
+  $("ownerActivationWrap").classList.toggle("hidden", accountMode !== "register");
   $("accountSubmit").textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
   $("accountPassword").autocomplete = accountMode === "register" ? "new-password" : "current-password";
   $("accountError").textContent = "";
@@ -90,10 +91,15 @@ function renderAccount(account) {
     $("accountGreeting").textContent = username;
     $("accountEmailLabel").textContent = currentAccount.user?.email || "";
     $("accountAvatar").src = "/avatars/" + (["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(currentAccount.profile?.avatar) ? currentAccount.profile.avatar : "avatar_01") + ".svg";
+    $("accountAdminBadge").classList.toggle("hidden", !currentAccount.isAdmin);
+    $("accountAdminPanel").classList.toggle("hidden", !currentAccount.isAdmin);
+    if (currentAccount.isAdmin) loadAccountUsers();
     $("username").value = username;
     $("username").readOnly = true;
     $("username").title = "نام نمایشی از پروفایل حساب کاربری گرفته می‌شود.";
   } else {
+    $("accountAdminBadge").classList.add("hidden");
+    $("accountAdminPanel").classList.add("hidden");
     $("username").readOnly = false;
     $("username").removeAttribute("title");
   }
@@ -150,7 +156,11 @@ $("accountForm").addEventListener("submit", async event => {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, username, avatar: $("accountAvatarSelect").value })
+      body: JSON.stringify({
+        email, password, username,
+        avatar: document.querySelector('input[name="accountAvatar"]:checked')?.value || "avatar_01",
+        ownerActivationCode: accountMode === "register" ? $("ownerActivationCode").value : ""
+      })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -160,6 +170,7 @@ $("accountForm").addEventListener("submit", async event => {
     }
     renderAccount(data.account);
     $("accountPassword").value = "";
+    $("ownerActivationCode").value = "";
     $("accountError").textContent = "";
     toast(accountMode === "register" ? "حسابت با موفقیت ساخته شد." : "با موفقیت وارد حساب شدی.");
   } catch (error) {
@@ -178,6 +189,7 @@ $("accountLogout").addEventListener("click", async () => {
     $("accountEmail").value = "";
     $("accountPassword").value = "";
     $("accountUsername").value = "";
+    $("ownerActivationCode").value = "";
     toast("از حساب خارج شدی.");
   } catch {
     $("accountError").textContent = "خروج از حساب انجام نشد.";
@@ -186,6 +198,9 @@ $("accountLogout").addEventListener("click", async () => {
   }
 });
 
+document.querySelectorAll('input[name="accountAvatar"]').forEach(radio => {
+  radio.addEventListener("change", () => { $("accountAvatarSelect").value = radio.value; });
+});
 setAccountMode("register");
 loadCurrentAccount();
 
@@ -1296,6 +1311,52 @@ async function loadAdminSuggestions(){
   }catch(err){adminStatus.textContent=err.message||"خطا در دریافت پیام‌ها.";adminStatus.style.color="#ff91a1";adminControls.classList.add("hidden");}
 }
 $("loadSuggestionsBtn")?.addEventListener("click",loadAdminSuggestions);adminCodeInput?.addEventListener("keydown",e=>{if(e.key==="Enter")loadAdminSuggestions();});
+
+async function loadAccountUsers() {
+  const status = $("accountAdminStatus");
+  const list = $("accountUsersList");
+  const button = $("refreshAccountUsers");
+  if (!currentAccount?.isAdmin || !status || !list) return;
+  if (button) button.disabled = true;
+  status.textContent = "در حال دریافت فهرست پروفایل‌ها...";
+  list.replaceChildren();
+  try {
+    const response = await fetch("/api/admin/users", { credentials: "same-origin", cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "دریافت فهرست کاربران انجام نشد.");
+    $("accountAdminCount").textContent = data.users.length + " پروفایل";
+    data.users.forEach(user => {
+      const card = document.createElement("article");
+      card.className = "account-user-card";
+      const avatar = document.createElement("img");
+      avatar.src = "/avatars/" + (["avatar_01", "avatar_02", "avatar_03", "avatar_04"].includes(user.avatar) ? user.avatar : "avatar_01") + ".svg";
+      avatar.alt = "آواتار " + user.username;
+      const name = document.createElement("b");
+      name.textContent = user.username;
+      const role = document.createElement("span");
+      role.className = user.isAdmin ? "user-role-admin" : "user-role-member";
+      role.textContent = user.isAdmin ? "مدیریت" : "عضو";
+      card.append(avatar, name);
+      if (user.isAdmin) {
+        const mark = document.createElement("img");
+        mark.src = "/avatars/admin.svg";
+        mark.alt = "نشان مدیریت";
+        mark.className = "user-admin-mark";
+        card.append(mark);
+      }
+      card.append(role);
+      list.append(card);
+    });
+    status.textContent = data.limited ? "۱۰۰ پروفایل نخست نمایش داده شده‌اند؛ برای فهرست کامل باید صفحه‌بندی سرویس فعال شود." : (data.users.length ? "فهرست با موفقیت به‌روز شد." : "هنوز پروفایلی ثبت نشده است.");
+    status.style.color = "#55dfbd";
+  } catch (error) {
+    status.textContent = error.message || "خطا در دریافت پروفایل‌ها.";
+    status.style.color = "#ff91a1";
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+$("refreshAccountUsers")?.addEventListener("click", loadAccountUsers);
 toggleSuggestionsBtn?.addEventListener("click",async()=>{try{const enabled=!suggestionChatEnabled;const r=await fetch("/api/admin/suggestions/settings",{method:"PATCH",headers:{"Content-Type":"application/json","x-admin-code":suggestionAdminCode},body:JSON.stringify({enabled})});const d=await r.json();if(!r.ok)throw new Error(d.error||"تغییر وضعیت انجام نشد.");suggestionChatEnabled=d.enabled;toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"ارسال پیام‌ها باز شد.":"ارسال پیام‌ها بسته شد.";adminStatus.style.color="#55dfbd";await refreshPublicSuggestions();}catch(err){adminStatus.textContent=err.message;adminStatus.style.color="#ff91a1";}});
 if (socket.connected) {
   const dot = $("connectionDot");
