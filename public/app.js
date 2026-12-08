@@ -31,6 +31,8 @@ function setupAppNavigation() {
 
   const hero = root.querySelector(".hero-copy");
   const joinCard = root.querySelector(".join-card");
+  const joinSplit = root.querySelector(".split");
+  const joinRow = root.querySelector(".join-row");
   const publicRooms = root.querySelector(".public-rooms-panel");
   const community = root.querySelector(".suggestion-card");
   const adminSuggestions = root.querySelector(".suggestion-admin-wrap");
@@ -85,8 +87,7 @@ function setupAppNavigation() {
   const joinByCode = document.createElement("section");
   joinByCode.className = "page-card join-by-code";
   joinByCode.innerHTML = '<div class="page-card-heading"><span class="page-card-icon">⌁</span><div><h2>ورود با کد دعوت</h2><p>کد پنج‌رقمی روم رو از دوستت بگیر.</p></div></div>';
-  const split = root.querySelector(".split");
-  const joinRow = root.querySelector(".join-row");
+  const split = joinSplit;
   if (split) joinByCode.append(split);
   if (joinRow) joinByCode.append(joinRow);
   roomsPage.append(joinByCode);
