@@ -130,7 +130,7 @@ function validateAccountWizardStep() {
   const email = $("accountEmail").value.trim();
   const password = $("accountPassword").value;
   const username = $("accountUsername").value.trim();
-  const validEmail = /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email) && email.length <= 254;
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
 
   if (accountMode === "register" && accountWizardStep === 1) {
     if (!/^[\p{L}\p{N}_-]{3,24}$/u.test(username)) {
