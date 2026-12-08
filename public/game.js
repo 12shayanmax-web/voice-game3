@@ -76,6 +76,23 @@ function renderRoomGame(state) {
   const reset = roomGameEl("gameReset");
   if (!pill || !summary || !playArea || !resultsArea) return;
 
+  // Preserve unsent answers across room/game state updates. Unrelated room
+  // events also broadcast state, so rebuilding this form must not erase drafts.
+  const previousForm = playArea.querySelector(".game-answer-form");
+  const answerDrafts = new Map();
+  let focusedCategory = null;
+  let focusedSelection = null;
+  if (previousForm) {
+    previousForm.querySelectorAll("[data-game-answer]").forEach((input, index) => {
+      const category = state.categories[index];
+      if (category) answerDrafts.set(category, input.value);
+      if (document.activeElement === input) {
+        focusedCategory = category;
+        focusedSelection = {start:input.selectionStart,end:input.selectionEnd};
+      }
+    });
+  }
+
   pill.textContent = roomGameStatusLabel(state);
   renderRoomGameCategories(state);
   summary.replaceChildren();
@@ -138,6 +155,15 @@ function renderRoomGame(state) {
         input.autocomplete = "off";
         input.dataset.gameAnswer = "1";
         input.placeholder = "پاسخ با «" + state.letter + "»";
+        if (answerDrafts.has(category)) input.value = answerDrafts.get(category);
+        if (category === focusedCategory) {
+          requestAnimationFrame(() => {
+            input.focus({preventScroll:true});
+            if (focusedSelection && Number.isInteger(focusedSelection.start) && Number.isInteger(focusedSelection.end)) {
+              try { input.setSelectionRange(focusedSelection.start, focusedSelection.end); } catch {}
+            }
+          });
+        }
         field.append(label, input);
         form.append(field);
       });
