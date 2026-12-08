@@ -86,11 +86,9 @@ let accountWizardStep = 1;
 function updateAccountWizard() {
   const total = accountMode === "register" ? 3 : 2;
   accountWizardStep = Math.max(1, Math.min(accountWizardStep, total));
-  document.querySelectorAll("[data-register-step]").forEach(node => {
-    node.classList.toggle("hidden", accountMode !== "register" || Number(node.dataset.registerStep) !== accountWizardStep);
-  });
-  document.querySelectorAll("[data-login-step]").forEach(node => {
-    node.classList.toggle("hidden", accountMode !== "login" || Number(node.dataset.loginStep) !== accountWizardStep);
+  document.querySelectorAll("[data-register-step], [data-login-step]").forEach(node => {
+    const stepValue = accountMode === "register" ? node.dataset.registerStep : node.dataset.loginStep;
+    node.classList.toggle("hidden", !stepValue || Number(stepValue) !== accountWizardStep);
   });
   $("accountWizardLabel").textContent = `مرحله ${accountWizardStep} از ${total}`;
   $("accountWizardProgress").style.setProperty("--wizard-progress", `${(accountWizardStep / total) * 100}%`);
