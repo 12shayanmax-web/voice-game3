@@ -258,6 +258,10 @@ roomGameEl("gameSaveCategories")?.addEventListener("click", async () => {
 });
 
 roomGameEl("gameStartRound")?.addEventListener("click", async () => {
+  if (roomGameState && isLeader()) {
+    const saved = await roomGameEmit("game-set-categories", {categories:roomGameState.categories});
+    if (!saved.ok) return roomGameMessage(saved.error || "ذخیره دسته‌ها انجام نشد.");
+  }
   const response = await roomGameEmit("game-start-round");
   roomGameMessage(response.ok ? "دور تازه شروع شد؛ حرف بازی برای همه یکسان است." : (response.error || "شروع بازی انجام نشد."));
 });
