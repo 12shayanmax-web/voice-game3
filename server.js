@@ -597,27 +597,11 @@ function allowEvent(socket, key, limit, windowMs) {
   return true;
 }
 
-function isValidAdminCode(suppliedValue) {
-  const expected = process.env.SUGGESTION_ADMIN_CODE || "";
-  const supplied = String(suppliedValue || "");
-  if (!expected || !supplied) return false;
-  const a = Buffer.from(supplied);
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
 io.on("connection", socket => {
   const accountSession = decodeAuthSession(readAuthCookie({headers:socket.handshake.headers}));
   socket.data.accountProfile = accountSession?.profile || null;
   socket.data.accountIsAdmin = isAccountAdmin(accountSession);
   socket.data.rateLimits = {};
-
-  socket.on("verify-room-admin", (payload = {}, reply) => {
-    if (!allowEvent(socket, "room-admin-verify", 5, 10 * 60 * 1000)) {
-      return reply?.({ ok: false, error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
-    }
-    reply?.({ ok: isValidAdminCode(payload.code), error: "کد مدیریت اشتباه است." });
-  });
 
   socket.on("create-room", (payload = {}, reply) => {
     if (!allowEvent(socket, "room", 4, 60000)) {
@@ -628,8 +612,8 @@ io.on("connection", socket => {
     }
 
     const wantsPublicRoom = payload.isPublic !== false;
-    if (!wantsPublicRoom && !isValidAdminCode(payload.adminCode)) {
-      return reply?.({ ok: false, error: "برای ساخت اتاق مخفی، تأیید کد مدیریت الزامی است." });
+    if (!wantsPublicRoom && !socket.data.accountIsAdmin) {
+      return reply?.({ ok: false, error: "ساخت اتاق مخفی فقط برای حساب دارای نشان مدیریت مجاز است." });
     }
 
     let code;
@@ -905,14 +889,18 @@ app.post("/api/music/:code", (req, res) => {
 const fallbackPublicSuggestions = [];
 let suggestionsEnabled = true;
 
-function checkSuggestionAdmin(req, res) {
-  const expected = process.env.SUGGESTION_ADMIN_CODE || "";
-  const supplied = String(req.get("x-admin-code") || "");
-  const a = Buffer.from(supplied), b = Buffer.from(expected);
-  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a,b)) {
-    res.status(401).json({error:"کد مدیریت اشتباه است."}); return false;
+async function checkSuggestionAdmin(req, res) {
+  try {
+    const session = await getAuthSession(req, res);
+    if (!session || !isAccountAdmin(session)) {
+      res.status(403).json({ error: "برای این بخش باید با حساب دارای نشان مدیریت وارد شوی." });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    safeAuthError(res, error);
+    return false;
   }
-  return true;
 }
 
 function normalizeSuggestion(record) {
@@ -1055,7 +1043,7 @@ app.post("/api/suggestions", async (req,res) => {
 });
 
 app.get("/api/admin/suggestions", async (req,res)=>{
-  if(!checkSuggestionAdmin(req,res)) return;
+  if(!(await checkSuggestionAdmin(req,res))) return;
   res.set("Cache-Control","no-store");
   try {
     await getSuggestionSettings();
@@ -1068,7 +1056,7 @@ app.get("/api/admin/suggestions", async (req,res)=>{
 });
 
 app.patch("/api/admin/suggestions/settings",async (req,res)=>{
-  if(!checkSuggestionAdmin(req,res)) return;
+  if(!(await checkSuggestionAdmin(req,res))) return;
   if(typeof req.body?.enabled!=="boolean") return res.status(400).json({error:"وضعیت ارسالی معتبر نیست."});
   try {
     await saveSuggestionEnabled(req.body.enabled);
@@ -1081,7 +1069,7 @@ app.patch("/api/admin/suggestions/settings",async (req,res)=>{
 });
 
 app.delete("/api/admin/suggestions/:id",async (req,res)=>{
-  if(!checkSuggestionAdmin(req,res)) return;
+  if(!(await checkSuggestionAdmin(req,res))) return;
   const id=String(req.params.id||"");
   if(!id) return res.status(400).json({error:"شناسه پیام معتبر نیست."});
   const fallbackIndex = fallbackPublicSuggestions.findIndex(item => item.id === id);
