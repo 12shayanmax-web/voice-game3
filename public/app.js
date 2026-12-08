@@ -118,7 +118,7 @@ function setupAppNavigation() {
     nav.querySelectorAll("[data-go-page]").forEach(button => button.classList.toggle("active", button.dataset.goPage === page));
     nav.classList.remove("hidden");
     if (page === "profile") $("profileGuestPrompt")?.classList.toggle("hidden", !!currentAccount);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   };
   nav.addEventListener("click", event => {
     const button = event.target.closest("[data-go-page]");
