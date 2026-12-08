@@ -1043,40 +1043,14 @@ $("createBtn").onclick = () => startRoom("create");
 $("joinBtn").onclick = () => startRoom("join");
 
 $("publicRoom").checked = true;
-$("publicRoom").addEventListener("change", async () => {
+$("publicRoom").addEventListener("change", () => {
   const toggle = $("publicRoom");
-  if (toggle.checked) {
-    roomAdminCode = "";
+  if (!toggle.checked && !currentAccount?.isAdmin) {
+    toggle.checked = true;
+    showError("homeError", "ساخت اتاق مخفی فقط برای حساب دارای نشان مدیریت امکان‌پذیر است.");
     return;
   }
-  const code = window.prompt("برای فعال‌کردن ساخت اتاق مخفی، کد مدیریت را وارد کن:");
-  if (!code) {
-    toggle.checked = true;
-    return;
-  }
-  toggle.disabled = true;
-  try {
-    if (!socket.connected) await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("اتصال به سرور برقرار نشد.")), 8000);
-      socket.once("connect", () => { clearTimeout(timeout); resolve(); });
-      socket.connect();
-    });
-    const result = await new Promise(resolve => socket.emit("verify-room-admin", { code }, resolve));
-    if (!result?.ok) {
-      roomAdminCode = "";
-      toggle.checked = true;
-      showError("homeError", result?.error || "کد مدیریت تأیید نشد.");
-      return;
-    }
-    roomAdminCode = code;
-    showError("homeError", "");
-  } catch (error) {
-    roomAdminCode = "";
-    toggle.checked = true;
-    showError("homeError", error.message || "بررسی کد مدیریت انجام نشد.");
-  } finally {
-    toggle.disabled = false;
-  }
+  showError("homeError", "");
 });
 
 function renderPublicRooms(rooms) {
