@@ -1777,3 +1777,13 @@ button.secondary,.secondary { color:#e7f2e8; border:1px solid rgba(190,225,203,.
   .welcome-buttons { flex-direction:column; }
   .welcome-buttons button { width:100%; }
 }
+
+/* Remove legacy violet accents from the retained components */
+.ambient-one { background:#c9f45a !important; }
+.ambient-two { background:#37c6a0 !important; }
+.brand-icon,.splash-mark { background:linear-gradient(140deg,#e1ff82,#c9f45a) !important; color:#15210d !important; box-shadow:0 10px 28px rgba(201,244,90,.18) !important; }
+.brand-name b,.eyebrow,.eyebrow-line { color:#d6ff57 !important; }
+.upload-progress { accent-color:#d6ff57; }
+.connection-pill i { background:#d6ff57; box-shadow:0 0 12px rgba(214,255,87,.45); }
+.splash-tagline-en { text-shadow:0 5px 30px rgba(145,244,90,.18) !important; }
+.splash-tagline-en span { color:#d6ff57 !important; }
