@@ -931,7 +931,7 @@ io.on("connection", socket => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
     if (!room || room.leaderId !== socket.id || room.game?.status !== "finished") return reply?.({ok:false,error:"برای شروع دور بعد، دور فعلی باید تمام شده باشد."});
-    beginGameRound(room);
+    beginGameRound(room, code);
     reply?.({ok:true,letter:room.game.letter});
   });
 
