@@ -30,7 +30,7 @@ let intentionalLeave = false;
 let joining = false;
 let pendingRoomRequests = new Map();
 let publicRoomsRefreshBusy = false;
-let roomAdminCode = "";
+
 let micLocked = false;
 const deafenedMemberIds = new Set();
 
@@ -154,6 +154,14 @@ function renderAccount(account) {
     // Reconnect so Socket.IO receives the latest same-origin session cookie.
     socket.disconnect();
     socket.connect();
+  }
+  if (currentAccount?.isAdmin) {
+    if (adminToggle) adminToggle.classList.remove("hidden");
+    if (adminPanel) adminPanel.classList.remove("hidden");
+    loadAdminSuggestions();
+  } else {
+    if (adminToggle) adminToggle.classList.add("hidden");
+    if (adminPanel) adminPanel.classList.add("hidden");
   }
   if (currentAccount) maybeAutoJoinInvite();
 }
@@ -997,12 +1005,12 @@ async function startRoom(action) {
     }
 
     const wantsPublicRoom = $("publicRoom").checked;
-    if (action === "create" && !wantsPublicRoom && !roomAdminCode) {
-      showError("homeError", "برای ساخت اتاق مخفی، اول کد مدیریت را تأیید کن.");
+    if (action === "create" && !wantsPublicRoom && !currentAccount?.isAdmin) {
+      showError("homeError", "ساخت اتاق مخفی فقط برای حساب دارای نشان مدیریت امکان‌پذیر است.");
       return;
     }
     const payload = action === "create"
-      ? { name, roomName: $("roomName").value.trim(), isPublic: wantsPublicRoom, ...(wantsPublicRoom ? {} : { adminCode: roomAdminCode }) }
+      ? { name, roomName: $("roomName").value.trim(), isPublic: wantsPublicRoom }
       : { code: $("roomCode").value.trim().toUpperCase(), name };
 
     const eventName = action === "create" ? "create-room" : "join-room";
@@ -1364,7 +1372,7 @@ if (pendingInviteCode) {
 
 // Homepage community chat. The server keeps this list in RAM until restart.
 const suggestionForm=$("suggestionForm"), suggestionMessages=$("suggestionMessages"), suggestionStatus=$("suggestionStatus");
-let lastSuggestionSignature="", suggestionChatEnabled=true, suggestionAdminCode="", suggestionPollBusy=false;
+let lastSuggestionSignature="", suggestionChatEnabled=true, suggestionPollBusy=false;
 function renderPublicSuggestions(items){
   if(!suggestionMessages)return;
   const signature=JSON.stringify(items.map(x=>[x.id,x.message,x.name,x.createdAt]));
@@ -1391,18 +1399,18 @@ if(suggestionForm)suggestionForm.addEventListener("submit",async e=>{
   try{const r=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,name:$("suggestionName").value.trim()||$("username").value.trim()||"کاربر",website:$("suggestionWebsite")?.value||""})});const d=await r.json();if(!r.ok)throw new Error(d.error||"ارسال پیام انجام نشد.");field.value="";suggestionStatus.textContent="پیامت ارسال شد.";suggestionStatus.style.color="#55dfbd";lastSuggestionSignature="";await refreshPublicSuggestions();}
   catch(err){suggestionStatus.textContent=err.message||"مشکلی در ارسال پیش آمد.";suggestionStatus.style.color="#ff91a1";}finally{submit.disabled=!suggestionChatEnabled;}
 });
-const adminToggle=$("suggestionAdminToggle"),adminPanel=$("suggestionAdmin"),adminCodeInput=$("suggestionAdminCode"),adminStatus=$("suggestionAdminStatus"),suggestionList=$("suggestionList"),adminControls=$("suggestionAdminControls"),toggleSuggestionsBtn=$("toggleSuggestionsBtn");
-adminToggle?.addEventListener("click",()=>adminPanel.classList.toggle("hidden"));
+const adminToggle=$("suggestionAdminToggle"),adminPanel=$("suggestionAdmin"),adminStatus=$("suggestionAdminStatus"),suggestionList=$("suggestionList"),adminControls=$("suggestionAdminControls"),toggleSuggestionsBtn=$("toggleSuggestionsBtn");
+adminToggle?.addEventListener("click",()=>{if(currentAccount?.isAdmin)adminPanel.classList.toggle("hidden");});
 async function loadAdminSuggestions(){
-  suggestionAdminCode=adminCodeInput?.value||"";if(!suggestionAdminCode){adminStatus.textContent="اول کد مدیریت را وارد کن.";return;}
-  adminStatus.textContent="در حال بررسی کد...";
-  try{const r=await fetch("/api/admin/suggestions",{headers:{"x-admin-code":suggestionAdminCode},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"ورود ناموفق بود.");
+  if(!currentAccount?.isAdmin){adminStatus.textContent="برای مدیریت باید با حساب دارای نشان مدیریت وارد شوی.";return;}
+  adminStatus.textContent="در حال دریافت اطلاعات مدیریت...";
+  try{const r=await fetch("/api/admin/suggestions",{credentials:"same-origin",cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"ورود ناموفق بود.");
     adminControls.classList.remove("hidden");toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"بخش پیام‌ها باز است.":"بخش پیام‌ها بسته است.";adminStatus.style.color="#55dfbd";suggestionList.replaceChildren();
-    d.suggestions.forEach(item=>{const card=document.createElement("article");card.className="suggestion-admin-item";const msg=document.createElement("p");msg.textContent=item.message;const meta=document.createElement("small");meta.textContent=(item.name||"کاربر")+" • "+new Date(item.createdAt).toLocaleString("fa-IR");const del=document.createElement("button");del.type="button";del.className="admin-delete";del.textContent="حذف پیام";del.onclick=async()=>{if(!confirm("این پیام حذف شود؟"))return;del.disabled=true;try{const dr=await fetch("/api/admin/suggestions/"+encodeURIComponent(item.id),{method:"DELETE",headers:{"x-admin-code":suggestionAdminCode}});const dd=await dr.json();if(!dr.ok)throw new Error(dd.error||"حذف انجام نشد.");card.remove();lastSuggestionSignature="";await refreshPublicSuggestions();}catch(err){del.disabled=false;adminStatus.textContent=err.message;}};card.append(msg,meta,del);suggestionList.append(card);});
+    d.suggestions.forEach(item=>{const card=document.createElement("article");card.className="suggestion-admin-item";const msg=document.createElement("p");msg.textContent=item.message;const meta=document.createElement("small");meta.textContent=(item.name||"کاربر")+" • "+new Date(item.createdAt).toLocaleString("fa-IR");const del=document.createElement("button");del.type="button";del.className="admin-delete";del.textContent="حذف پیام";del.onclick=async()=>{if(!confirm("این پیام حذف شود؟"))return;del.disabled=true;try{const dr=await fetch("/api/admin/suggestions/"+encodeURIComponent(item.id),{method:"DELETE",credentials:"same-origin"});const dd=await dr.json();if(!dr.ok)throw new Error(dd.error||"حذف انجام نشد.");card.remove();lastSuggestionSignature="";await refreshPublicSuggestions();}catch(err){del.disabled=false;adminStatus.textContent=err.message;}};card.append(msg,meta,del);suggestionList.append(card);});
     if(!d.suggestions.length)adminStatus.textContent="هنوز پیامی ثبت نشده است.";
   }catch(err){adminStatus.textContent=err.message||"خطا در دریافت پیام‌ها.";adminStatus.style.color="#ff91a1";adminControls.classList.add("hidden");}
 }
-$("loadSuggestionsBtn")?.addEventListener("click",loadAdminSuggestions);adminCodeInput?.addEventListener("keydown",e=>{if(e.key==="Enter")loadAdminSuggestions();});
+$("loadSuggestionsBtn")?.addEventListener("click",loadAdminSuggestions);
 
 async function loadAccountUsers() {
   const status = $("accountAdminStatus");
@@ -1449,7 +1457,7 @@ async function loadAccountUsers() {
   }
 }
 $("refreshAccountUsers")?.addEventListener("click", loadAccountUsers);
-toggleSuggestionsBtn?.addEventListener("click",async()=>{try{const enabled=!suggestionChatEnabled;const r=await fetch("/api/admin/suggestions/settings",{method:"PATCH",headers:{"Content-Type":"application/json","x-admin-code":suggestionAdminCode},body:JSON.stringify({enabled})});const d=await r.json();if(!r.ok)throw new Error(d.error||"تغییر وضعیت انجام نشد.");suggestionChatEnabled=d.enabled;toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"ارسال پیام‌ها باز شد.":"ارسال پیام‌ها بسته شد.";adminStatus.style.color="#55dfbd";await refreshPublicSuggestions();}catch(err){adminStatus.textContent=err.message;adminStatus.style.color="#ff91a1";}});
+toggleSuggestionsBtn?.addEventListener("click",async()=>{try{const enabled=!suggestionChatEnabled;const r=await fetch("/api/admin/suggestions/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled})});const d=await r.json();if(!r.ok)throw new Error(d.error||"تغییر وضعیت انجام نشد.");suggestionChatEnabled=d.enabled;toggleSuggestionsBtn.textContent=d.enabled?"بستن ارسال پیام‌ها":"باز کردن ارسال پیام‌ها";adminStatus.textContent=d.enabled?"ارسال پیام‌ها باز شد.":"ارسال پیام‌ها بسته شد.";adminStatus.style.color="#55dfbd";await refreshPublicSuggestions();}catch(err){adminStatus.textContent=err.message;adminStatus.style.color="#ff91a1";}});
 if (socket.connected) {
   const dot = $("connectionDot");
   if (dot) dot.className = "connected";
