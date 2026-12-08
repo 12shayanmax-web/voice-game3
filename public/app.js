@@ -81,15 +81,33 @@ function maybeAutoJoinInvite() {
   else socket.once("connect", enterFromInvite);
 }
 
+let accountWizardStep = 1;
+
+function updateAccountWizard() {
+  const total = accountMode === "register" ? 3 : 2;
+  accountWizardStep = Math.max(1, Math.min(accountWizardStep, total));
+  document.querySelectorAll("[data-register-step]").forEach(node => {
+    node.classList.toggle("hidden", accountMode !== "register" || Number(node.dataset.registerStep) !== accountWizardStep);
+  });
+  document.querySelectorAll("[data-login-step]").forEach(node => {
+    node.classList.toggle("hidden", accountMode !== "login" || Number(node.dataset.loginStep) !== accountWizardStep);
+  });
+  $("accountWizardLabel").textContent = `مرحله ${accountWizardStep} از ${total}`;
+  $("accountWizardProgress").style.setProperty("--wizard-progress", `${(accountWizardStep / total) * 100}%`);
+  $("accountStepBack").classList.toggle("hidden", accountWizardStep === 1);
+  $("accountStepNext").classList.toggle("hidden", accountWizardStep === total);
+  $("accountSubmit").classList.toggle("hidden", accountWizardStep !== total);
+  $("accountSubmit").textContent = accountMode === "register" ? "ساخت حساب و ورود" : "ورود به حساب";
+}
+
 function setAccountMode(mode) {
   accountMode = mode === "login" ? "login" : "register";
+  accountWizardStep = 1;
   $("showRegister").classList.toggle("active", accountMode === "register");
   $("showLogin").classList.toggle("active", accountMode === "login");
-  $("accountUsernameWrap").classList.toggle("hidden", accountMode !== "register");
-  $("ownerActivationWrap").classList.toggle("hidden", accountMode !== "register");
-  $("accountSubmit").textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
   $("accountPassword").autocomplete = accountMode === "register" ? "new-password" : "current-password";
   $("accountError").textContent = "";
+  document.querySelectorAll(".account-field-error").forEach(node => { node.textContent = ""; });
   if (accountMode === "register") {
     let seen = false;
     try { seen = localStorage.getItem("vg-register-notice-v1") === "1"; } catch {}
@@ -100,8 +118,74 @@ function setAccountMode(mode) {
   } else {
     $("registerNotice").classList.add("hidden");
   }
+  updateAccountWizard();
 }
 
+function setAccountFieldError(id, message) {
+  const node = $(id);
+  if (node) node.textContent = message || "";
+}
+
+function validateAccountWizardStep() {
+  document.querySelectorAll(".account-field-error").forEach(node => { node.textContent = ""; });
+  $("accountError").textContent = "";
+  const email = $("accountEmail").value.trim();
+  const password = $("accountPassword").value;
+  const username = $("accountUsername").value.trim();
+  const validEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) && email.length <= 254;
+
+  if (accountMode === "register" && accountWizardStep === 1) {
+    if (!/^[\\p{L}\\p{N}_-]{3,24}$/u.test(username)) {
+      setAccountFieldError("accountUsernameError", "نام کاربری باید ۳ تا ۲۴ نویسه و بدون فاصله باشد.");
+      $("accountUsername").focus();
+      return false;
+    }
+    return true;
+  }
+  if ((accountMode === "register" && accountWizardStep === 2) ||
+      (accountMode === "login" && accountWizardStep === 1)) {
+    if (!validEmail) {
+      setAccountFieldError("accountEmailError", "یک ایمیل معتبر وارد کن.");
+      $("accountEmail").focus();
+      return false;
+    }
+    if (accountMode === "register") {
+      if (password.length < 8 || password.length > 128) {
+        setAccountFieldError("accountPasswordError", "رمز عبور باید حداقل ۸ و حداکثر ۱۲۸ نویسه باشد.");
+        $("accountPassword").focus();
+        return false;
+      }
+    }
+    return true;
+  }
+  if (accountMode === "login" && accountWizardStep === 2) {
+    if (!password || password.length > 128) {
+      setAccountFieldError("accountPasswordError", "رمز عبورت را وارد کن.");
+      $("accountPassword").focus();
+      return false;
+    }
+  }
+  return true;
+}
+
+function updateAccountReview() {
+  $("accountReviewUsername").textContent = $("accountUsername").value.trim();
+  $("accountReviewEmail").textContent = $("accountEmail").value.trim();
+  const selectedAvatar = document.querySelector('input[name="accountAvatar"]:checked');
+  $("accountReviewAvatar").textContent = selectedAvatar?.closest("label")?.querySelector("span")?.textContent || "گربه";
+  $("accountReviewOwner").textContent = $("ownerActivationCode").value ? "درخواست فعال‌سازی مدیریت وارد شده" : "حساب کاربری عادی";
+}
+
+$("accountStepNext").addEventListener("click", () => {
+  if (!validateAccountWizardStep()) return;
+  if (accountMode === "register" && accountWizardStep === 2) updateAccountReview();
+  accountWizardStep += 1;
+  updateAccountWizard();
+});
+$("accountStepBack").addEventListener("click", () => {
+  accountWizardStep = Math.max(1, accountWizardStep - 1);
+  updateAccountWizard();
+});
 function renderAccount(account) {
   const previousAccountId = currentAccount?.user?.id || "";
   currentAccount = account?.authenticated ? account : null;
@@ -189,15 +273,12 @@ $("showLogin").addEventListener("click", () => setAccountMode("login"));
 
 $("accountForm").addEventListener("submit", async event => {
   event.preventDefault();
+  if (accountWizardStep !== (accountMode === "register" ? 3 : 2)) return;
+  if (!validateAccountWizardStep()) return;
   const submit = $("accountSubmit");
   const email = $("accountEmail").value.trim();
   const password = $("accountPassword").value;
   const username = $("accountUsername").value.trim();
-  if (accountMode === "register" && !username) {
-    $("accountError").textContent = "نام کاربری الزامی است.";
-    $("accountUsername").focus();
-    return;
-  }
   submit.disabled = true;
   submit.textContent = accountMode === "register" ? "در حال ساخت حساب..." : "در حال ورود...";
   $("accountError").textContent = "";
@@ -214,7 +295,7 @@ $("accountForm").addEventListener("submit", async event => {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data.heading ? data.heading + "\n" + (data.error || "") : (data.error || "عملیات حساب کاربری انجام نشد.");
+      const message = data.heading ? data.heading + "\\n" + (data.error || "") : (data.error || "عملیات حساب کاربری انجام نشد.");
       $("accountError").textContent = message;
       return;
     }
@@ -222,15 +303,14 @@ $("accountForm").addEventListener("submit", async event => {
     $("accountPassword").value = "";
     $("ownerActivationCode").value = "";
     $("accountError").textContent = "";
-    toast(accountMode === "register" ? "حسابت با موفقیت ساخته شد." : "با موفقیت وارد حساب شدی.");
+    toast(accountMode === "register" ? "حسابت با موفقیت ساخته شد و وارد شدی." : "با موفقیت وارد حساب شدی.");
   } catch (error) {
     $("accountError").textContent = "ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
   } finally {
     submit.disabled = false;
-    submit.textContent = accountMode === "register" ? "ساخت حساب" : "ورود به حساب";
+    updateAccountWizard();
   }
 });
-
 $("accountLogout").addEventListener("click", async () => {
   $("accountLogout").disabled = true;
   try {
