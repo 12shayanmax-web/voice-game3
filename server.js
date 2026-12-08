@@ -144,7 +144,7 @@ function decodeAuthSession(value) {
 }
 function setAuthCookie(req,res,session) {
   const secure=req.secure||req.headers["x-forwarded-proto"]==="https"?"; Secure":"";
-  res.setHeader("Set-Cookie","vg_session="+encodeAuthSession(session)+"; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400"+secure);
+  res.setHeader("Set-Cookie","vg_session="+encodeAuthSession(session)+"; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000"+secure);
 }
 
 function clearAuthCookie(req, res) {
@@ -356,6 +356,9 @@ app.get("/api/auth/me", async (req, res) => {
   try {
     const session = await getAuthSession(req, res);
     if (!session) return res.json({ authenticated: false });
+    // Sliding persistent login: keep the encrypted HttpOnly cookie alive for
+    // 30 days from the latest successful visit. Refresh tokens remain server-only.
+    setAuthCookie(req, res, session);
     res.set("Cache-Control", "no-store");
     res.json(publicAccount(session));
   } catch (error) {
