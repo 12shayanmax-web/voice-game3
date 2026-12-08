@@ -116,7 +116,7 @@ async function fikaroRequest(endpoint, options = {}) {
 
 function readAuthCookie(req) {
   const cookie = String(req.headers.cookie || "");
-  const match = cookie.match(/(?:^|;\\s*)vg_session=([^;]+)/);
+  const match = cookie.match(/(?:^|;\s*)vg_session=([^;]+)/);
   return match ? match[1] : "";
 }
 
