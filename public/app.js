@@ -9,6 +9,132 @@ const socket = io({
 
 const $ = id => document.getElementById(id);
 
+/* Voice Game redesigned app navigation */
+function setupAppNavigation() {
+  const root = $("home");
+  if (!root || $("appNavigation")) return;
+  root.className = "app-pages";
+  const makePage = (id, label) => {
+    const page = document.createElement("section");
+    page.id = "page-" + id;
+    page.className = "app-page" + (id === "home" ? "" : " hidden");
+    page.dataset.page = id;
+    page.setAttribute("aria-label", label);
+    root.append(page);
+    return page;
+  };
+  const homePage = makePage("home", "خانه");
+  const roomsPage = makePage("rooms", "روم‌ها");
+  const createPage = makePage("create", "ساخت روم");
+  const profilePage = makePage("profile", "پروفایل");
+  const authPage = makePage("auth", "ورود و ثبت‌نام");
+
+  const hero = root.querySelector(".hero-copy");
+  const joinCard = root.querySelector(".join-card");
+  const publicRooms = root.querySelector(".public-rooms-panel");
+  const community = root.querySelector(".suggestion-card");
+  const adminSuggestions = root.querySelector(".suggestion-admin-wrap");
+  const accountAdmin = $("accountAdminPanel");
+  const footnote = root.querySelector(".home-footnote");
+  const accountPanel = $("accountPanel");
+  const signedIn = $("accountSignedIn");
+
+  if (hero) homePage.append(hero);
+  homePage.insertAdjacentHTML("beforeend", `
+    <section class="welcome-actions">
+      <div class="welcome-copy"><span class="eyebrow">YOUR NEXT HANGOUT STARTS HERE</span><h2>می‌خوای شروع کنی؟</h2><p>برای ساختن یک دورهمی، اول وارد حساب شو یا در چند قدم حساب خودت رو بساز.</p></div>
+      <div class="welcome-buttons"><button class="primary welcome-register" type="button" data-auth-mode="register">ثبت‌نام <span>←</span></button><button class="secondary welcome-login" type="button" data-auth-mode="login">اکانت داری؟ ورود</button></div>
+    </section>
+    <section class="feature-story"><div class="feature-story-heading"><span class="eyebrow">A BETTER WAY TO HANG OUT</span><h2>همه‌چیز برای یک دورهمی خوب، یک‌جا جمع شده.</h2><p>نه پیچیده، نه شلوغ؛ فقط دوستات، صدای شفاف و سرگرمی مشترک.</p></div><div class="feature-story-grid"><article><span>01</span><b>گفت‌وگوی صوتی زنده</b><p>با دوستات حرف بزن و در لحظه کنار هم باش.</p></article><article><span>02</span><b>موسیقی مشترک</b><p>آهنگ گوش بدین و کنترل پخش دست لیدر روم باشه.</p></article><article><span>03</span><b>چت و دعوت دوستان</b><p>پیام بده، لینک دعوت بساز و جمع خودتون رو شکل بدین.</p></article></div></section>
+  `);
+  if (community) homePage.append(community);
+  if (adminSuggestions) homePage.append(adminSuggestions);
+  if (footnote) homePage.append(footnote);
+
+  const authHeading = document.createElement("div");
+  authHeading.className = "page-intro";
+  authHeading.innerHTML = '<span class="eyebrow">YOUR ACCOUNT</span><h1>خوش اومدی به جمع ما.</h1><p>برای ادامه، ورود کن یا حساب جدیدت رو بساز. قدم‌به‌قدم همراهت هستیم.</p>';
+  authPage.append(authHeading);
+  if (accountPanel) authPage.append(accountPanel);
+
+  const createIntro = document.createElement("div");
+  createIntro.className = "page-intro";
+  createIntro.innerHTML = '<span class="eyebrow">MAKE IT YOUR ROOM</span><h1>دورهمی خودت رو بساز.</h1><p>اسم اتاق رو انتخاب کن، تنظیمات رو بررسی کن و آماده شو.</p>';
+  createPage.append(createIntro);
+  const createCard = document.createElement("div");
+  createCard.className = "page-card create-room-card";
+  createCard.innerHTML = '<div class="page-card-heading"><span class="page-card-icon">＋</span><div><h2>تنظیمات اتاق</h2><p>اطلاعات اولیه روم رو وارد کن.</p></div></div>';
+  createPage.append(createCard);
+  if (joinCard) {
+    const fields = [
+      joinCard.querySelector('label[for="username"]'), $("username"),
+      joinCard.querySelector('label[for="roomName"]'), $("roomName"),
+      joinCard.querySelector(".public-room-toggle"),
+      joinCard.querySelector(".room-privacy-note"),
+      $("createBtn"), joinCard.querySelector(".capacity-note"), $("homeError")
+    ];
+    fields.forEach(node => { if (node) createCard.append(node); });
+    joinCard.remove();
+  }
+
+  const roomsIntro = document.createElement("div");
+  roomsIntro.className = "page-intro";
+  roomsIntro.innerHTML = '<span class="eyebrow">FIND YOUR PEOPLE</span><h1>یه روم خوب منتظرته.</h1><p>اتاق‌های عمومی رو ببین یا با کد دعوت مستقیم وارد شو.</p>';
+  roomsPage.append(roomsIntro);
+  if (publicRooms) roomsPage.append(publicRooms);
+  const joinByCode = document.createElement("section");
+  joinByCode.className = "page-card join-by-code";
+  joinByCode.innerHTML = '<div class="page-card-heading"><span class="page-card-icon">⌁</span><div><h2>ورود با کد دعوت</h2><p>کد پنج‌رقمی روم رو از دوستت بگیر.</p></div></div>';
+  const split = root.querySelector(".split");
+  const joinRow = root.querySelector(".join-row");
+  if (split) joinByCode.append(split);
+  if (joinRow) joinByCode.append(joinRow);
+  roomsPage.append(joinByCode);
+
+  const profileIntro = document.createElement("div");
+  profileIntro.className = "page-intro";
+  profileIntro.innerHTML = '<span class="eyebrow">YOUR SPACE</span><h1>پروفایل تو.</h1><p>حساب و تنظیمات مربوط به خودت رو اینجا مدیریت کن.</p>';
+  profilePage.append(profileIntro);
+  const profileCard = document.createElement("div");
+  profileCard.className = "page-card profile-card";
+  profileCard.innerHTML = '<div class="page-card-heading"><span class="page-card-icon">♙</span><div><h2>حساب کاربری</h2><p>وضعیت حساب و اطلاعاتت.</p></div></div>';
+  if (signedIn) profileCard.append(signedIn);
+  profilePage.append(profileCard);
+  profilePage.insertAdjacentHTML("beforeend", '<div id="profileGuestPrompt" class="page-card profile-guest-prompt hidden"><h2>هنوز وارد حساب نشدی.</h2><p>برای استفاده از روم‌ها و امکانات سایت، اول وارد شو.</p><div class="welcome-buttons"><button class="primary" type="button" data-auth-mode="register">ساخت حساب</button><button class="secondary" type="button" data-auth-mode="login">ورود</button></div></div>');
+  if (accountAdmin) profilePage.append(accountAdmin);
+
+  const nav = document.createElement("nav");
+  nav.id = "appNavigation";
+  nav.className = "app-navigation";
+  nav.setAttribute("aria-label", "ناوبری اصلی");
+  nav.innerHTML = '<button type="button" data-go-page="home" class="active"><span>⌂</span><small>خانه</small></button><button type="button" data-go-page="rooms"><span>◉</span><small>روم‌ها</small></button><button type="button" data-go-page="create"><span>＋</span><small>ساخت روم</small></button><button type="button" data-go-page="profile"><span>♙</span><small>پروفایل</small></button>';
+  root.after(nav);
+
+  window.showVoiceGamePage = function(page) {
+    const allowed = ["home", "rooms", "create", "profile", "auth"];
+    if (!allowed.includes(page)) page = "home";
+    root.querySelectorAll(".app-page").forEach(node => node.classList.toggle("hidden", node.dataset.page !== page));
+    nav.querySelectorAll("[data-go-page]").forEach(button => button.classList.toggle("active", button.dataset.goPage === page));
+    nav.classList.remove("hidden");
+    if (page === "profile") $("profileGuestPrompt")?.classList.toggle("hidden", !!currentAccount);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  nav.addEventListener("click", event => {
+    const button = event.target.closest("[data-go-page]");
+    if (button) window.showVoiceGamePage(button.dataset.goPage);
+  });
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-auth-mode]");
+    if (!button) return;
+    setAccountMode(button.dataset.authMode);
+    window.showVoiceGamePage("auth");
+    $("accountUsername")?.focus({ preventScroll: true });
+  });
+  window.showVoiceGamePage("home");
+}
+setupAppNavigation();
+
+
 let roomCode = null;
 let selfId = null;
 let leaderId = null;
@@ -258,6 +384,7 @@ async function loadCurrentAccount() {
     }
     if (data.authenticated) renderAccount(data);
     else if (pendingInviteCode) {
+      window.showVoiceGamePage?.("auth");
       $("accountError").textContent = "برای ورود از طریق لینک دعوت، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو؛ بعد مستقیم وارد همین روم می‌شوی.";
       $("roomCode").value = pendingInviteCode;
     }
@@ -302,6 +429,7 @@ $("accountForm").addEventListener("submit", async event => {
     $("ownerActivationCode").value = "";
     $("accountError").textContent = "";
     toast(accountMode === "register" ? "حسابت با موفقیت ساخته شد و وارد شدی." : "با موفقیت وارد حساب شدی.");
+    if (!pendingInviteCode) window.showVoiceGamePage?.("home");
   } catch (error) {
     $("accountError").textContent = "ارتباط با سرور برقرار نشد. دوباره تلاش کن.";
   } finally {
@@ -314,6 +442,7 @@ $("accountLogout").addEventListener("click", async () => {
   try {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     renderAccount(null);
+    window.showVoiceGamePage?.("auth");
     $("accountEmail").value = "";
     $("accountPassword").value = "";
     $("accountUsername").value = "";
@@ -557,6 +686,7 @@ async function prepareMicrophone() {
 
 async function enterRoom(code) {
   $("home").classList.add("hidden");
+  $("appNavigation")?.classList.add("hidden");
   $("room").classList.remove("hidden");
   $("roomCodeLabel").textContent = code;
   $("micBtn").innerHTML = micOn
@@ -866,6 +996,7 @@ socket.on("connect", async () => {
         roomCode = null;
         $("room").classList.add("hidden");
         $("home").classList.remove("hidden");
+        $("appNavigation")?.classList.remove("hidden");
       } else {
         toast("اتصال دوباره برقرار شد.");
       }
@@ -1046,7 +1177,8 @@ async function startRoom(action) {
 
   if (!currentAccount) {
     showError("homeError", "برای ساخت یا ورود به روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو.");
-    $("accountPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+    window.showVoiceGamePage?.("auth");
+    $("accountError").textContent = "برای ادامه، وارد حساب شو یا ثبت‌نام کن.";
     $("accountEmail").focus({ preventScroll: true });
     return;
   }
