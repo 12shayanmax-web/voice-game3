@@ -434,6 +434,148 @@ const upload = multer({
   }
 });
 
+
+const DEFAULT_GAME_CATEGORIES = ["اسم", "فامیل", "شهر", "کشور", "حیوان", "غذا", "میوه", "شغل"];
+const GAME_LETTERS = ["ا", "ب", "پ", "ت", "ج", "چ", "د", "ر", "ز", "س", "ش", "ف", "ک", "گ", "ل", "م", "ن", "و"];
+const GAME_WORDS = {
+  "اسم": ["آرمان","امیر","آوا","باران","بهنام","پارسا","پریسا","پویا","ترانه","تینا","جواد","جیران","حمید","حسین","داوود","رها","رضا","رویا","زهرا","سارا","سامان","شایان","فاطمه","فرهاد","کیان","کیانا","گلی","مریم","محمد","نیما","نرگس","وحید"],
+  "فامیل": ["احمدی","اکبری","امیری","بابایی","باقری","بهشتی","پارسا","پورمحمدی","جعفری","حسینی","خسروی","رحیمی","رضایی","زارعی","سلیمانی","شریفی","صادقی","طاهری","عباسی","فراهانی","قاسمی","کریمی","محمدی","موسوی","نوری","هاشمی"],
+  "شهر": ["اراک","اردبیل","ارومیه","اصفهان","اهواز","بابل","بندرعباس","بوشهر","تبریز","تهران","خرم‌آباد","رشت","زاهدان","ساری","سنندج","شیراز","قزوین","کرج","کرمان","کرمانشاه","گرگان","مشهد","همدان","یزد"],
+  "کشور": ["آلمان","آرژانتین","افغانستان","امارات","ایران","ایتالیا","برزیل","پاکستان","ترکیه","چین","روسیه","ژاپن","عراق","فرانسه","فنلاند","کانادا","کره","گرجستان","مصر","نروژ","هند"],
+  "حیوان": ["اسب","ببر","پلنگ","پنگوئن","تارانتولا","خرگوش","خرس","دلفین","روباه","زرافه","شتر","شیر","فیل","قورباغه","گربه","گوزن","مار","میمون","نهنگ"],
+  "غذا": ["آش","آبگوشت","املت","باقالی‌پلو","برگر","پیتزا","ته‌چین","جوجه‌کباب","خورشت","دلمه","زرشک‌پلو","سالاد","سوپ","فلافل","قرمه‌سبزی","کباب","ماکارونی","میرزاقاسمی"],
+  "میوه": ["آناناس","آلبالو","انار","انبه","انجیر","به","پرتقال","توت","خرمالو","خربزه","خیار","زردآلو","سیب","شلیل","طالبی","گیلاس","لیمو","موز","هلو"],
+  "شغل": ["آهنگر","آشپز","آرایشگر","بازیگر","برنامه‌نویس","پزشک","پرستار","راننده","رفتگر","سازنده","شاعر","طراح","عکاس","فروشنده","قاضی","کارمند","کشاورز","معلم","مهندس","نقاش"]
+};
+const GAME_SYNONYMS = {
+  "اسم": { "محمدامین":"محمد امین" },
+  "شهر": { "تهرون":"تهران" },
+  "حیوان": { "پلنگ ایرانی":"پلنگ" },
+  "غذا": { "قرمه سبزی":"قرمه‌سبزی", "قورمه سبزی":"قرمه‌سبزی" }
+};
+
+function normalizeGameText(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[آأإٱ]/g, "ا")
+    .replace(/[ًٌٍَُِّْـ]/g, "")
+    .replace(/[\u200c\u200f\u200e\s]+/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .toLowerCase();
+}
+
+function gameEditDistance(a, b) {
+  const row = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length];
+}
+
+function judgeGameAnswer(category, value, letter) {
+  const raw = String(value || "").trim().slice(0, 60);
+  const normalized = normalizeGameText(raw);
+  if (!normalized) return {status:"invalid", reason:"پاسخی ثبت نشده است.", canonical:""};
+  if (!normalized.startsWith(normalizeGameText(letter))) {
+    return {status:"invalid", reason:"پاسخ با حرف این دور شروع نمی‌شود.", canonical:normalized};
+  }
+  const words = GAME_WORDS[category];
+  if (!words) return {status:"review", reason:"این دسته در فهرست داور داخلی نیست و باید بررسی شود.", canonical:normalized};
+  const synonyms = GAME_SYNONYMS[category] || {};
+  const synonymKey = Object.keys(synonyms).find(key => normalizeGameText(key) === normalized);
+  const canonical = synonymKey ? normalizeGameText(synonyms[synonymKey]) : normalized;
+  const known = words.map(normalizeGameText);
+  if (known.includes(canonical)) return {status:"accepted", reason:"در فهرست واژه‌های معتبر پیدا شد.", canonical};
+  const near = known.find(word => word.length >= 4 && gameEditDistance(canonical, word) === 1);
+  if (near) return {status:"accepted", reason:"با یک اصلاح املایی کوچک قابل تشخیص است.", canonical:near};
+  return {status:"review", reason:"پاسخ ممکن است درست و نادر باشد؛ نیاز به بررسی لیدر دارد.", canonical};
+}
+
+function recalculateGameScores(game) {
+  const scores = {};
+  const entries = game.results?.entries || [];
+  for (const entry of entries) scores[entry.playerId] = 0;
+  const categoryGroups = new Map();
+  for (const entry of entries) {
+    for (const answer of entry.answers) {
+      if (answer.status !== "accepted" && answer.status !== "duplicate") continue;
+      const key = answer.category + "|" + answer.canonical;
+      if (!categoryGroups.has(key)) categoryGroups.set(key, []);
+      categoryGroups.get(key).push({entry, answer});
+    }
+  }
+  for (const group of categoryGroups.values()) {
+    const duplicate = group.length > 1;
+    for (const item of group) {
+      item.answer.status = duplicate ? "duplicate" : "accepted";
+      scores[item.entry.playerId] = (scores[item.entry.playerId] || 0) + (duplicate ? 5 : 10);
+    }
+  }
+  for (const entry of entries) {
+    for (const answer of entry.answers) {
+      if (answer.status === "review") continue;
+      if (answer.status === "invalid") continue;
+    }
+  }
+  game.scores = {...(game.scores || {}), ...scores};
+  game.status = entries.some(entry => entry.answers.some(answer => answer.status === "review")) ? "review" : "finished";
+}
+
+function makeGameState() {
+  return {
+    categories: [...DEFAULT_GAME_CATEGORIES],
+    status: "idle",
+    round: 0,
+    letter: "",
+    submissions: {},
+    scores: {},
+    results: null
+  };
+}
+
+function sendGameState(code) {
+  const room = rooms.get(code);
+  if (!room) return;
+  room.game ||= makeGameState();
+  io.to(code).emit("room-game-state", room.game);
+}
+
+function beginGameRound(room) {
+  room.game ||= makeGameState();
+  const previousLetter = room.game.letter;
+  const choices = GAME_LETTERS.filter(letter => letter !== previousLetter);
+  const letter = choices[crypto.randomInt(choices.length)];
+  room.game.status = "playing";
+  room.game.round = (room.game.round || 0) + 1;
+  room.game.letter = letter;
+  room.game.submissions = {};
+  room.game.results = null;
+  sendGameState([...rooms.entries()].find(([, candidate]) => candidate === room)?.[0]);
+}
+
+function finishGameRound(room) {
+  const entries = [];
+  for (const member of room.members.values()) {
+    const submission = room.game.submissions[member.id];
+    const answers = room.game.categories.map((category, index) => {
+      const value = submission?.answers?.[index] || "";
+      return {category, value, ...judgeGameAnswer(category, value, room.game.letter)};
+    });
+    entries.push({playerId:member.id, playerName:member.name, answers});
+  }
+  room.game.results = {entries};
+  recalculateGameScores(room.game);
+}
+
+
 const rooms = new Map();
 const suggestionRateLimits = new Map();
 
@@ -483,7 +625,8 @@ function sendRoomState(code) {
     members: publicMembers(room),
     leaderId: room.leaderId,
     music: room.music,
-    videoCallsEnabled: room.videoCallsEnabled !== false
+    videoCallsEnabled: room.videoCallsEnabled !== false,
+    game: room.game || makeGameState()
   });
   broadcastPublicRooms();
 }
@@ -507,6 +650,14 @@ function leaveCurrent(socket) {
   const leavingName = room.members.get(socket.id)?.name || "یک کاربر";
   room.members.delete(socket.id);
   room.roles?.delete(socket.id);
+  if (room.game) {
+    delete room.game.submissions?.[socket.id];
+    delete room.game.scores?.[socket.id];
+    if (room.game.results?.entries) {
+      room.game.results.entries = room.game.results.entries.filter(entry => entry.playerId !== socket.id);
+      recalculateGameScores(room.game);
+    }
+  }
   room.micLocks?.delete(socket.id);
   socket.to(code).emit("peer-left", { id: socket.id });
   io.to(code).emit("room-notice", { text: `${leavingName} از اتاق خارج شد.` });
@@ -633,7 +784,8 @@ io.on("connection", socket => {
       micLocks: new Map(),
       leaderId: socket.id,
       music: null,
-      videoCallsEnabled: true
+      videoCallsEnabled: true,
+      game: makeGameState()
     });
 
     joinRoom(socket, code, requestedName, reply);
@@ -700,6 +852,87 @@ io.on("connection", socket => {
       target?.emit("room-request-rejected", { code });
       reply?.({ ok: true, approved: false });
     }
+  });
+
+
+  socket.on("game-set-categories", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id) return reply?.({ok:false,error:"فقط لیدر می‌تواند دسته‌های بازی را تغییر دهد."});
+    if (room.game?.status === "playing" || room.game?.status === "review") return reply?.({ok:false,error:"در میانهٔ دور نمی‌توان دسته‌ها را تغییر داد."});
+    const input = Array.isArray(payload.categories) ? payload.categories : [];
+    const categories = [...new Set(input.map(value => String(value || "").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,24)).filter(Boolean))];
+    if (categories.length < 3 || categories.length > 12) return reply?.({ok:false,error:"باید بین ۳ تا ۱۲ دسته انتخاب کنی."});
+    if (categories.some(category => [...category].length < 2)) return reply?.({ok:false,error:"نام هر دسته باید حداقل ۲ نویسه باشد."});
+    room.game ||= makeGameState();
+    room.game.categories = categories;
+    sendGameState(code);
+    reply?.({ok:true});
+  });
+
+  socket.on("game-start-round", (_payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id) return reply?.({ok:false,error:"شروع بازی فقط دست لیدر است."});
+    room.game ||= makeGameState();
+    if (room.game.status === "playing" || room.game.status === "review") return reply?.({ok:false,error:"این دور هنوز تمام نشده است."});
+    if (room.game.categories.length < 3) return reply?.({ok:false,error:"حداقل ۳ دسته برای بازی لازم است."});
+    beginGameRound(room);
+    reply?.({ok:true,letter:room.game.letter});
+  });
+
+  socket.on("game-submit-answers", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || !room.members.has(socket.id) || room.game?.status !== "playing") return reply?.({ok:false,error:"در حال حاضر دور فعالی برای پاسخ‌دادن وجود ندارد."});
+    if (room.game.submissions?.[socket.id]) return reply?.({ok:false,error:"پاسخ‌هایت قبلاً ثبت شده‌اند."});
+    const input = Array.isArray(payload.answers) ? payload.answers : [];
+    const answers = room.game.categories.map((_, index) => String(input[index] || "").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,60));
+    room.game.submissions[socket.id] = {answers, submittedAt:Date.now()};
+    sendGameState(code);
+    reply?.({ok:true});
+  });
+
+  socket.on("game-finish-round", (_payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id || room.game?.status !== "playing") return reply?.({ok:false,error:"فقط لیدر می‌تواند این دور را تمام کند."});
+    finishGameRound(room);
+    sendGameState(code);
+    reply?.({ok:true,status:room.game.status});
+  });
+
+  socket.on("game-review-answer", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id || room.game?.status !== "review") return reply?.({ok:false,error:"بررسی پاسخ‌ها فقط در اختیار لیدر است."});
+    const entry = room.game.results?.entries?.[Number(payload.entryIndex)];
+    const answer = entry?.answers?.[Number(payload.answerIndex)];
+    if (!answer || answer.status !== "review" || !["accept","reject"].includes(payload.decision)) return reply?.({ok:false,error:"این پاسخ برای بررسی در دسترس نیست."});
+    answer.status = payload.decision === "accept" ? "accepted" : "invalid";
+    answer.reason = payload.decision === "accept" ? "توسط لیدر تأیید شد." : "توسط لیدر رد شد.";
+    if (payload.decision === "accept") answer.canonical ||= normalizeGameText(answer.value);
+    recalculateGameScores(room.game);
+    sendGameState(code);
+    reply?.({ok:true,status:room.game.status});
+  });
+
+  socket.on("game-next-round", (_payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id || room.game?.status !== "finished") return reply?.({ok:false,error:"برای شروع دور بعد، دور فعلی باید تمام شده باشد."});
+    beginGameRound(room);
+    reply?.({ok:true,letter:room.game.letter});
+  });
+
+  socket.on("game-reset", (_payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id) return reply?.({ok:false,error:"فقط لیدر می‌تواند بازی را از نو شروع کند."});
+    const categories = room.game?.categories || [...DEFAULT_GAME_CATEGORIES];
+    room.game = {...makeGameState(), categories:[...categories]};
+    sendGameState(code);
+    reply?.({ok:true});
   });
 
   socket.on("leave-room", () => leaveCurrent(socket));
