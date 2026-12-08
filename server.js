@@ -525,7 +525,12 @@ function recalculateGameScores(game) {
       if (answer.status === "invalid") continue;
     }
   }
-  game.scores = {...(game.scores || {}), ...scores};
+  const totals = {...(game.baseScores || {})};
+  for (const [playerId, roundScore] of Object.entries(scores)) {
+    totals[playerId] = (totals[playerId] || 0) + roundScore;
+  }
+  game.roundScores = scores;
+  game.scores = totals;
   game.status = entries.some(entry => entry.answers.some(answer => answer.status === "review")) ? "review" : "finished";
 }
 
@@ -537,6 +542,8 @@ function makeGameState() {
     letter: "",
     submissions: {},
     scores: {},
+    baseScores: {},
+    roundScores: {},
     results: null
   };
 }
@@ -548,8 +555,9 @@ function sendGameState(code) {
   io.to(code).emit("room-game-state", room.game);
 }
 
-function beginGameRound(room) {
+function beginGameRound(room, code) {
   room.game ||= makeGameState();
+  room.game.baseScores = {...(room.game.scores || {})};
   const previousLetter = room.game.letter;
   const choices = GAME_LETTERS.filter(letter => letter !== previousLetter);
   const letter = choices[crypto.randomInt(choices.length)];
@@ -558,7 +566,7 @@ function beginGameRound(room) {
   room.game.letter = letter;
   room.game.submissions = {};
   room.game.results = null;
-  sendGameState([...rooms.entries()].find(([, candidate]) => candidate === room)?.[0]);
+  sendGameState(code);
 }
 
 function finishGameRound(room) {
@@ -653,6 +661,8 @@ function leaveCurrent(socket) {
   if (room.game) {
     delete room.game.submissions?.[socket.id];
     delete room.game.scores?.[socket.id];
+    delete room.game.baseScores?.[socket.id];
+    delete room.game.roundScores?.[socket.id];
     if (room.game.results?.entries) {
       room.game.results.entries = room.game.results.entries.filter(entry => entry.playerId !== socket.id);
       recalculateGameScores(room.game);
@@ -877,7 +887,7 @@ io.on("connection", socket => {
     room.game ||= makeGameState();
     if (room.game.status === "playing" || room.game.status === "review") return reply?.({ok:false,error:"این دور هنوز تمام نشده است."});
     if (room.game.categories.length < 3) return reply?.({ok:false,error:"حداقل ۳ دسته برای بازی لازم است."});
-    beginGameRound(room);
+    beginGameRound(room, code);
     reply?.({ok:true,letter:room.game.letter});
   });
 
