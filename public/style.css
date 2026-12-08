@@ -1606,3 +1606,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .leader-video-setting b { color:#d8f39a; font-size:12px; }
 .leader-video-setting button { min-height:36px; padding:7px 12px; }
 .leader-video-setting small { flex-basis:100%; color:#9aafa0; font-size:10px; line-height:1.8; }
+
+/* Guided account flow */
+.account-form { display:flex !important; flex-direction:column; gap:11px; margin-top:13px; }
+.account-wizard-top { display:grid; gap:8px; margin-bottom:4px; color:var(--acid); font-size:10px; font-weight:800; }
+.account-wizard-progress { height:5px; overflow:hidden; border-radius:99px; background:rgba(193,226,198,.12); }
+.account-wizard-progress span { display:block; width:var(--wizard-progress,33%); height:100%; border-radius:inherit; background:linear-gradient(90deg,#d6ff57,#8ee6a5); transition:width .25s ease; }
+.account-form [data-register-step], .account-form [data-login-step] { display:grid; gap:7px; }
+.account-field-error { display:block; min-height:0; color:#ff9da8 !important; font-size:10px !important; line-height:1.6; }
+.account-field-error:not(:empty) { padding:5px 8px; border-radius:8px; background:rgba(255,80,105,.08); }
+.account-wizard-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:5px; }
+.account-wizard-actions button { flex:1 1 120px; min-height:43px; }
+.account-wizard-actions .account-submit { width:auto; margin:0; }
+.account-review-card { display:grid; gap:10px; padding:14px; border:1px solid rgba(214,255,87,.16); border-radius:14px; background:rgba(214,255,87,.035); }
+.account-review-card h4 { margin:0; color:#eaffb2; font-size:13px; }
+.account-review-card p, .account-review-card small { margin:0; color:#9eafa2; font-size:10px; line-height:1.8; }
+.account-review-card>div { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:7px; border-bottom:1px solid rgba(193,226,198,.08); font-size:10px; }
+.account-review-card>div span { color:#91a397; }
+.account-review-card>div strong { max-width:68%; color:#eff8ed; text-align:left; overflow-wrap:anywhere; }
+@media(max-width:640px) {
+  .account-form { display:flex !important; flex-direction:column; gap:9px; }
+  .account-wizard-actions button { min-height:42px; }
+  .account-review-card { padding:11px; }
+}
