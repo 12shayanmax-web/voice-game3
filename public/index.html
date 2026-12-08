@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261205-23">
+  <link rel="stylesheet" href="/style.css?v=20261208-1">
 </head>
 <body>
   <div id="splash" class="splash"><div class="splash-mark">♫</div><div class="splash-tagline"><strong class="splash-tagline-en">Beyond The Game<span>.</span></strong><small class="splash-tagline-fa" lang="fa" dir="rtl">فراتر از دنیای بازی.</small></div><span>VOICE GAME • ساخته شده توسط شایان</span></div>
@@ -58,12 +58,17 @@
               <button id="showLogin" type="button" class="account-tab">ورود</button>
             </div>
             <p id="registerNotice" class="register-notice hidden">یه بار می‌تونی ثبت‌نام کنی‌ها؛ <strong>الکی پول ندادم</strong> این قسمت رو بیارم!</p>
-            <form id="accountForm" class="account-form">
-              <div id="accountUsernameWrap">
+            <form id="accountForm" class="account-form" novalidate>
+              <div class="account-wizard-top">
+                <span id="accountWizardLabel">مرحله ۱ از ۳</span>
+                <div id="accountWizardProgress" class="account-wizard-progress" style="--wizard-progress:33%"><span></span></div>
+              </div>
+              <div id="accountUsernameWrap" data-register-step="1">
                 <label for="accountUsername">نام کاربری یکتا</label>
                 <input id="accountUsername" maxlength="24" minlength="3" placeholder="مثلاً Shayan_ZP" autocomplete="username">
                 <small>۳ تا ۲۴ نویسه؛ بدون فاصله</small>
-                <label for="accountAvatarSelect">انتخاب حیوان پروفایل</label>
+                <small id="accountUsernameError" class="account-field-error" aria-live="polite"></small>
+                <label for="accountAvatarSelect">انتخاب آواتار پروفایل</label>
                 <div class="animal-avatar-grid">
                   <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_01" checked><img src="/avatars/avatar_01.svg" alt="گربه"><span>گربه</span></label>
                   <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_02"><img src="/avatars/avatar_02.svg" alt="روباه"><span>روباه</span></label>
@@ -71,17 +76,38 @@
                   <label class="animal-avatar-option"><input type="radio" name="accountAvatar" value="avatar_04"><img src="/avatars/avatar_04.svg" alt="گرگ"><span>گرگ</span></label>
                 </div>
                 <input id="accountAvatarSelect" type="hidden" value="avatar_01">
-                <div id="ownerActivationWrap" class="owner-activation-wrap">
-                  <label for="ownerActivationCode">رمز فعال‌سازی مدیریت (اختیاری)</label>
-                  <input id="ownerActivationCode" type="password" maxlength="128" placeholder="فقط در صورت داشتن رمز مدیریت" autocomplete="off">
-                  <small>با واردکردن رمز صحیح، نشان اختصاصی مدیریت به حساب متصل می‌شود.</small>
-                </div>
               </div>
-              <label for="accountEmail">ایمیل</label>
-              <input id="accountEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email" required>
-              <label for="accountPassword">رمز عبور</label>
-              <input id="accountPassword" type="password" minlength="8" maxlength="128" placeholder="حداقل ۸ نویسه" autocomplete="new-password" required>
-              <button id="accountSubmit" class="primary account-submit" type="submit">ساخت حساب</button>
+              <div data-register-step="2" data-login-step="1">
+                <label for="accountEmail">ایمیل</label>
+                <input id="accountEmail" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email">
+                <small>ایمیلی را وارد کن که به آن دسترسی داری.</small>
+                <small id="accountEmailError" class="account-field-error" aria-live="polite"></small>
+              </div>
+              <div data-register-step="2" data-login-step="2">
+                <label for="accountPassword">رمز عبور</label>
+                <input id="accountPassword" type="password" minlength="8" maxlength="128" placeholder="حداقل ۸ نویسه" autocomplete="new-password">
+                <small id="accountPasswordHint">حداقل ۸ نویسه انتخاب کن و آن را محرمانه نگه دار.</small>
+                <small id="accountPasswordError" class="account-field-error" aria-live="polite"></small>
+              </div>
+              <div id="ownerActivationWrap" class="owner-activation-wrap" data-register-step="2">
+                <label for="ownerActivationCode">رمز فعال‌سازی مدیریت (اختیاری)</label>
+                <input id="ownerActivationCode" type="password" maxlength="128" placeholder="فقط در صورت داشتن رمز مدیریت" autocomplete="off">
+                <small>این بخش فقط برای حساب مالک سایت است؛ اگر رمز نداری خالی بگذار.</small>
+              </div>
+              <div class="account-review-card" data-register-step="3">
+                <h4>بررسی نهایی اطلاعات</h4>
+                <p>قبل از ساخت حساب، اطلاعات زیر را بررسی کن:</p>
+                <div><span>نام کاربری</span><strong id="accountReviewUsername"></strong></div>
+                <div><span>ایمیل</span><strong id="accountReviewEmail"></strong></div>
+                <div><span>آواتار</span><strong id="accountReviewAvatar"></strong></div>
+                <div><span>نوع حساب</span><strong id="accountReviewOwner"></strong></div>
+                <small>با انتخاب «ساخت حساب و ورود»، اطلاعات برای ایجاد حساب ارسال می‌شود.</small>
+              </div>
+              <div class="account-wizard-actions">
+                <button id="accountStepBack" class="secondary" type="button">مرحله قبل</button>
+                <button id="accountStepNext" class="primary" type="button">ادامه</button>
+                <button id="accountSubmit" class="primary account-submit hidden" type="submit">ساخت حساب و ورود</button>
+              </div>
             </form>
             <p id="accountError" class="account-error" role="alert" aria-live="polite"></p>
           </div>
@@ -264,6 +290,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=20261205-23"></script>
+  <script src="/app.js?v=20261208-1"></script>
 </body>
 </html>
