@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20261208-2">
+  <link rel="stylesheet" href="/style.css?v=20261208-3">
 </head>
 <body>
   <div id="splash" class="splash"><div class="splash-mark">♫</div><div class="splash-tagline"><strong class="splash-tagline-en">Beyond The Game<span>.</span></strong><small class="splash-tagline-fa" lang="fa" dir="rtl">یه فضای تازه، برای دورهمی‌های صوتی شما.</small></div><span>VOICE GAME • ساخته شده توسط شایان</span></div>
@@ -188,6 +188,7 @@
           <p>کد اتاق: <strong id="roomCodeLabel"></strong> <span id="roomPrivacyLabel" class="room-secure">• خصوصی</span></p>
         </div>
         <div class="room-actions">
+          <button id="openRoomGame" class="secondary small" type="button" aria-expanded="false">✦ بازی‌های روم</button>
           <button id="copyInvite" class="secondary small">⧉ کپی لینک دعوت</button>
           <button id="leaveBtn" class="leave-btn">خروج از روم</button>
         </div>
@@ -262,6 +263,30 @@
             <p id="musicError" class="error" role="alert"></p>
           </section>
 
+          <section id="roomGamePanel" class="room-game-panel hidden" aria-label="بازی اسم و فامیل">
+            <div class="game-panel-heading">
+              <div><span class="eyebrow">PLAY TOGETHER</span><h3>اسم‌وفامیل روم</h3><p>همه با هم بازی می‌کنید؛ نتیجه‌ها برای تمام اعضا یکسان نمایش داده می‌شود.</p></div>
+              <span id="gameStatusPill" class="game-status-pill">آماده</span>
+            </div>
+            <div id="gameCategoryEditor" class="game-category-editor">
+              <div class="game-section-heading"><b>دسته‌های این دور</b><small>لیدر می‌تواند دسته‌های دلخواه را کم یا زیاد کند.</small></div>
+              <div id="gameCategoryChips" class="game-category-chips"></div>
+              <div class="game-category-add-row"><input id="gameCategoryInput" maxlength="24" placeholder="مثلاً وسیله نقلیه" aria-label="نام دسته جدید"><button id="gameAddCategory" class="secondary" type="button">افزودن</button></div>
+              <button id="gameSaveCategories" class="secondary game-save-categories" type="button">ذخیره دسته‌ها</button>
+            </div>
+            <div id="gameRoundSummary" class="game-round-summary"></div>
+            <div id="gamePlayArea" class="game-play-area"></div>
+            <div id="gameResultsArea" class="game-results-area"></div>
+            <div class="game-actions">
+              <button id="gameStartRound" class="primary" type="button">شروع بازی</button>
+              <button id="gameFinishRound" class="secondary hidden" type="button">پایان پاسخ‌دهی و داوری</button>
+              <button id="gameNextRound" class="primary hidden" type="button">دور بعدی</button>
+              <button id="gameReset" class="secondary hidden" type="button">شروع از اول</button>
+            </div>
+            <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+            <p class="game-rules-note">داور داخلی: پاسخ معتبرِ غیرتکراری ۱۰ امتیاز، پاسخ معتبرِ تکراری ۵ امتیاز و پاسخ نامعتبر صفر امتیاز. پاسخ‌های نادر برای بررسی لیدر می‌مانند.</p>
+          </section>
+
           <div class="audio-tip">
             <span>💡</span>
             <p><b>نکته برای صدای شفاف‌تر:</b> استفاده از هندزفری و فاصلهٔ مناسب میکروفون از دهان، صدای برگشتی و نویز محیط را کمتر می‌کند.</p>
@@ -291,5 +316,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/app.js?v=20261208-2"></script>
+  <script src="/game.js?v=20261208-1"></script>
 </body>
 </html>
