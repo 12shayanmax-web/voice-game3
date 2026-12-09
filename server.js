@@ -17,6 +17,9 @@ const io = new Server(server, {
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_ROOM_MEMBERS = 10;
+// Temporary rollout: allow guests to join existing rooms without creating an account.
+// Set to false to restore account-required room entry.
+const TEMP_ALLOW_GUEST_ROOM_JOIN = true;
 const MAX_CHAT_LENGTH = 500;
 const uploadDir = path.join(__dirname, "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -699,7 +702,7 @@ function leaveCurrent(socket) {
 }
 
 function joinRoom(socket, code, name, reply) {
-  if (!socket.data.accountProfile) {
+  if (!socket.data.accountProfile && !TEMP_ALLOW_GUEST_ROOM_JOIN) {
     reply?.({ ok: false, error: "برای ورود به روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو." });
     return;
   }
@@ -829,7 +832,7 @@ io.on("connection", socket => {
     if (!allowEvent(socket, "room-request", 3, 60000)) {
       return reply?.({ ok: false, error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
     }
-    if (!socket.data.accountProfile) {
+    if (!socket.data.accountProfile && !TEMP_ALLOW_GUEST_ROOM_JOIN) {
       return reply?.({ ok: false, error: "برای درخواست ورود به روم، ابتدا وارد حساب کاربری‌ات شو." });
     }
     const code = String(payload.code || "").trim().toUpperCase();
