@@ -1,7 +1,7 @@
 (() => {
   const $m = id => document.getElementById(id);
   let mediaState = { images: [], tracks: [] };
-  let activeImageId = null, activeTool = "pen", annotations = [], redoStack = [], drawing = false, lastPoint = null;
+  let activeImageId = null, activeTool = "pen", annotations = [], undoStack = [], redoStack = [], drawing = false, lastPoint = null, listFilter = "all", panStart = null;
   let canAnnotate = false;
   const viewer = $m("imageViewer"), canvas = $m("annotationCanvas"), ctx = canvas?.getContext("2d");
   const baseImage = $m("annotationBaseImage");
@@ -13,12 +13,14 @@
   function renderLibrary() {
     const list = $m("mediaLibraryList");
     if (!list) return;
-    const total = mediaState.images.length + mediaState.tracks.length;
-    $m("mediaCount").textContent = total + " فایل";
+    const images = listFilter === "tracks" ? [] : mediaState.images;
+    const tracks = listFilter === "images" ? [] : mediaState.tracks;
+    const total = images.length + tracks.length;
+    $m("mediaCount").textContent = (listFilter === "images" ? "عکس‌ها: " : listFilter === "tracks" ? "آهنگ‌ها: " : "همه فایل‌ها: ") + total;
     list.innerHTML = total ? [
-      ...mediaState.images.map(item => `<article class="media-item"><img src="${escapeHtml(item.url)}" alt=""><b>${escapeHtml(item.name)}</b><small>عکس • ${escapeHtml(item.uploadedBy)}</small><button class="secondary" data-open-image="${escapeHtml(item.id)}" type="button">باز کردن و نوشتن</button></article>`),
-      ...mediaState.tracks.map(item => `<article class="media-item"><b>🎵 ${escapeHtml(item.name)}</b><small>آهنگ • ${escapeHtml(item.uploadedBy)}</small><button class="secondary" data-select-track="${escapeHtml(item.id)}" type="button">${isLeader() ? "انتخاب برای پخش" : "فقط لیدر می‌تواند پخش کند"}</button></article>`)
-    ].join("") : '<p class="media-empty">هنوز فایلی در این روم آپلود نشده است.</p>';
+      ...images.map(item => `<article class="media-item"><img src="${escapeHtml(item.url)}" alt=""><b>${escapeHtml(item.name)}</b><small>عکس • ${escapeHtml(item.uploadedBy)}</small><button class="secondary" data-open-image="${escapeHtml(item.id)}" type="button">باز کردن و نوشتن</button></article>`),
+      ...tracks.map(item => `<article class="media-item"><b>🎵 ${escapeHtml(item.name)}</b><small>آهنگ • ${escapeHtml(item.uploadedBy)}</small><button class="secondary" data-select-track="${escapeHtml(item.id)}" type="button">${isLeader() ? "انتخاب برای پخش" : "فقط لیدر می‌تواند پخش کند"}</button></article>`)
+    ].join("") : '<p class="media-empty">در این بخش هنوز فایلی آپلود نشده است.</p>';
   }
   function setMedia(data) { mediaState = { images: Array.isArray(data?.images) ? data.images : [], tracks: Array.isArray(data?.tracks) ? data.tracks : [] }; renderLibrary(); }
   socket.on("room-state", state => { window.__vgMembers = state.members || []; setMedia(state.media); });
@@ -29,8 +31,9 @@
   });
   socket.on("music-loaded", () => renderLibrary());
   socket.on("room-joined", () => { window.__vgMembers = []; });
-  $m("showImagesBtn")?.addEventListener("click", () => { setMedia(mediaState); $m("mediaLibraryList")?.scrollIntoView({behavior:"smooth",block:"nearest"}); });
-  $m("showTracksBtn")?.addEventListener("click", () => { setMedia(mediaState); $m("mediaLibraryList")?.scrollIntoView({behavior:"smooth",block:"nearest"}); });
+  $m("showImagesBtn")?.addEventListener("click", () => { listFilter="images"; renderLibrary(); $m("mediaLibraryList")?.scrollIntoView({behavior:"smooth",block:"nearest"}); });
+  $m("showTracksBtn")?.addEventListener("click", () => { listFilter="tracks"; renderLibrary(); $m("mediaLibraryList")?.scrollIntoView({behavior:"smooth",block:"nearest"}); });
+  $m("mediaCount")?.addEventListener("click", () => { listFilter="all"; renderLibrary(); });
   $m("mediaLibraryList")?.addEventListener("click", event => {
     const open = event.target.closest("[data-open-image]");
     const select = event.target.closest("[data-select-track]");
@@ -59,6 +62,7 @@
     activeImageId=id; annotations=Array.isArray(item.annotations)?item.annotations:[]; redoStack=[];
     canAnnotate=isAllowed(); $m("annotationPermission").textContent=canAnnotate?"قلم و ابزارها برای تو فعال هستند. تغییرات برای همه اعضا همگام می‌شود.":"حالت مشاهده؛ فقط لیدر و کمک‌مدیر می‌توانند بنویسند.";
     $m("imageViewerTitle").textContent=item.name; viewer.classList.remove("hidden");
+    $m("annotationZoom").value="100"; baseImage.style.transform="scale(1)"; canvas.style.transform="scale(1)";
     canvas.classList.toggle("readonly",!canAnnotate);
     $m("imageTools").querySelectorAll("button,input").forEach(control=>{ if(control.id!=="closeImageViewer") control.disabled=!canAnnotate; });
     baseImage.onload=()=>{ const maxW=Math.max(300,viewer.clientWidth-40),maxH=Math.max(220,viewer.clientHeight-190); const ratio=Math.min(maxW/baseImage.naturalWidth,maxH/baseImage.naturalHeight,1); canvas.width=baseImage.naturalWidth;canvas.height=baseImage.naturalHeight;canvas.style.width=Math.round(canvas.width*ratio)+"px";canvas.style.height=Math.round(canvas.height*ratio)+"px";redraw(); };
@@ -73,7 +77,13 @@
       ctx.save();ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=(mark.width||5)*(canvas.width/Math.max(1,canvas.clientWidth));ctx.strokeStyle=mark.color||"#ff3333";
       if(mark.type==="highlighter"){ctx.globalAlpha=.28;ctx.lineWidth*=3;}
       if(mark.type==="eraser"){ctx.globalCompositeOperation="destination-out";ctx.lineWidth*=3;}
-      ctx.beginPath();ctx.moveTo(mark.points[0].x*canvas.width,mark.points[0].y*canvas.height);for(const point of mark.points.slice(1))ctx.lineTo(point.x*canvas.width,point.y*canvas.height);ctx.stroke();ctx.restore();
+      const start=mark.points[0], end=mark.points[mark.points.length-1];
+      ctx.beginPath();ctx.moveTo(start.x*canvas.width,start.y*canvas.height);
+      if(["arrow","line"].includes(mark.type)){ctx.lineTo(end.x*canvas.width,end.y*canvas.height);ctx.stroke();if(mark.type==="arrow"){const angle=Math.atan2((end.y-start.y)*canvas.height,(end.x-start.x)*canvas.width),head=18*(canvas.width/Math.max(1,canvas.clientWidth));ctx.beginPath();ctx.moveTo(end.x*canvas.width,end.y*canvas.height);ctx.lineTo(end.x*canvas.width-head*Math.cos(angle-.45),end.y*canvas.height-head*Math.sin(angle-.45));ctx.moveTo(end.x*canvas.width,end.y*canvas.height);ctx.lineTo(end.x*canvas.width-head*Math.cos(angle+.45),end.y*canvas.height-head*Math.sin(angle+.45));ctx.stroke();}}
+      else if(mark.type==="rect"){ctx.strokeRect(start.x*canvas.width,start.y*canvas.height,(end.x-start.x)*canvas.width,(end.y-start.y)*canvas.height);}
+      else if(mark.type==="circle"){const rx=Math.abs(end.x-start.x)*canvas.width/2,ry=Math.abs(end.y-start.y)*canvas.height/2;ctx.beginPath();ctx.ellipse((start.x+end.x)*canvas.width/2,(start.y+end.y)*canvas.height/2,Math.max(1,rx),Math.max(1,ry),0,0,Math.PI*2);ctx.stroke();}
+      else {for(const point of mark.points.slice(1))ctx.lineTo(point.x*canvas.width,point.y*canvas.height);ctx.stroke();}
+      ctx.restore();
     }
   }
   function saveMarks(){socket.emit("media-annotation-update",{imageId:activeImageId,annotations},result=>{if(!result?.ok)toast(result?.error||"ذخیره نوشته‌ها انجام نشد.");});}
@@ -81,12 +91,19 @@
   function pointFromEvent(event){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(event.clientY-r.top)/r.height))};}
   canvas?.addEventListener("pointerdown",event=>{
     if(!canAnnotate||!activeImageId)return;const p=pointFromEvent(event);
-    if(activeTool==="text"){const value=prompt("متن موردنظر را بنویس:");if(value?.trim()){annotations.push({type:"text",x:p.x,y:p.y,text:value.trim().slice(0,160),color:$m("annotationColor").value,size:Math.max(14,Number($m("annotationWidth").value)*5)});redraw();saveMarks();}return;}
-    drawing=true;lastPoint=p;canvas.setPointerCapture(event.pointerId);redoStack.push(annotations.slice());annotations.push({type:activeTool,color:$m("annotationColor").value,width:Number($m("annotationWidth").value),points:[p]});redraw();
+    if(activeTool==="text"){const value=prompt("متن موردنظر را بنویس:");if(value?.trim()){undoStack.push(annotations.slice());redoStack=[];annotations.push({type:"text",x:p.x,y:p.y,text:value.trim().slice(0,160),color:$m("annotationColor").value,size:Math.max(14,Number($m("annotationWidth").value)*5)});redraw();saveMarks();}return;}
+    if(activeTool==="pan"){panStart={x:event.clientX,y:event.clientY,left:canvas.parentElement.scrollLeft,top:canvas.parentElement.scrollTop};return;}
+    drawing=true;lastPoint=p;canvas.setPointerCapture(event.pointerId);undoStack.push(annotations.slice());redoStack=[];annotations.push({type:activeTool,color:$m("annotationColor").value,width:Number($m("annotationWidth").value),points:[p]});redraw();
   });
-  canvas?.addEventListener("pointermove",event=>{if(!drawing)return;const p=pointFromEvent(event);annotations[annotations.length-1].points.push(p);lastPoint=p;redraw();});
-  const endDraw=()=>{if(!drawing)return;drawing=false;saveMarks();};canvas?.addEventListener("pointerup",endDraw);canvas?.addEventListener("pointercancel",endDraw);
-  $m("undoAnnotation")?.addEventListener("click",()=>{if(!canAnnotate||!annotations.length)return;redoStack.push(annotations.slice());annotations.pop();redraw();saveMarks();});
-  $m("clearAnnotations")?.addEventListener("click",()=>{if(!canAnnotate||!confirm("همه نوشته‌های این عکس برای تمام اعضا پاک شود؟"))return;annotations=[];redraw();saveMarks();});
+  canvas?.addEventListener("pointermove",event=>{
+    if(panStart){const wrap=canvas.parentElement;wrap.scrollLeft=panStart.left-(event.clientX-panStart.x);wrap.scrollTop=panStart.top-(event.clientY-panStart.y);return;}
+    if(!drawing)return;const p=pointFromEvent(event);annotations[annotations.length-1].points.push(p);lastPoint=p;redraw();
+  });
+  const endDraw=()=>{if(panStart){panStart=null;return;}if(!drawing)return;drawing=false;saveMarks();};canvas?.addEventListener("pointerup",endDraw);canvas?.addEventListener("pointercancel",endDraw);
+  $m("undoAnnotation")?.addEventListener("click",()=>{if(!canAnnotate||!undoStack.length)return;redoStack.push(annotations.slice());annotations=undoStack.pop();redraw();saveMarks();});
+  $m("redoAnnotation")?.addEventListener("click",()=>{if(!canAnnotate||!redoStack.length)return;undoStack.push(annotations.slice());annotations=redoStack.pop();redraw();saveMarks();});
+  $m("clearAnnotations")?.addEventListener("click",()=>{if(!canAnnotate||!confirm("همه نوشته‌های این عکس برای تمام اعضا پاک شود؟"))return;undoStack.push(annotations.slice());redoStack=[];annotations=[];redraw();saveMarks();});
+  $m("annotationZoom")?.addEventListener("input",event=>{const scale=Number(event.target.value)/100;baseImage.style.transform="scale("+scale+")";canvas.style.transform="scale("+scale+")";});
+  $m("imageTools")?.addEventListener("click",event=>{const btn=event.target.closest("[data-tool]");if(!btn)return;activeTool=btn.dataset.tool;$m("imageTools").querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b===btn));});
   $m("closeImageViewer")?.addEventListener("click",()=>{viewer.classList.add("hidden");activeImageId=null;});
 })();
