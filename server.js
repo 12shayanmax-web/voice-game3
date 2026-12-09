@@ -436,6 +436,16 @@ const upload = multer({
     cb(allowed ? null : new Error("فقط فایل MP3 قابل قبول است."), allowed);
   }
 });
+const imageUpload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(path.basename(file.originalname)).toLowerCase();
+    const allowed = [".jpg", ".jpeg", ".png", ".webp"].includes(ext) &&
+      ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype);
+    cb(allowed ? null : new Error("فقط تصویر JPG، PNG یا WEBP قابل قبول است."), allowed);
+  }
+});
 
 
 const DEFAULT_GAME_CATEGORIES = ["اسم", "فامیل", "شهر", "کشور", "حیوان", "غذا", "میوه", "شغل", "رنگ", "گل و گیاه", "اشیا", "ورزش"];
@@ -640,6 +650,7 @@ function sendRoomState(code) {
     members: publicMembers(room),
     leaderId: room.leaderId,
     music: room.music,
+    media: room.media || { images: [], tracks: [] },
     videoCallsEnabled: room.videoCallsEnabled !== false,
     game: room.game || makeGameState()
   });
@@ -647,9 +658,15 @@ function sendRoomState(code) {
 }
 
 function deleteRoomMusic(room) {
-  if (!room?.music?.url) return;
-  const filename = path.basename(room.music.url);
-  fs.unlink(path.join(uploadDir, filename), () => {});
+  const urls = new Set([
+    room?.music?.url,
+    ...(room?.media?.tracks || []).map(item => item.url),
+    ...(room?.media?.images || []).map(item => item.url)
+  ].filter(Boolean));
+  for (const url of urls) {
+    const filename = path.basename(url);
+    if (filename) fs.unlink(path.join(uploadDir, filename), () => {});
+  }
 }
 
 function leaveCurrent(socket) {
@@ -801,6 +818,7 @@ io.on("connection", socket => {
       micLocks: new Map(),
       leaderId: socket.id,
       music: null,
+      media: { images: [], tracks: [] },
       videoCallsEnabled: true,
       game: makeGameState()
     });
@@ -1049,6 +1067,41 @@ io.on("connection", socket => {
     });
   });
 
+  socket.on("media-annotation-update", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    const role = room?.roles?.get(socket.id);
+    if (!room || !room.members.has(socket.id) || !(room.leaderId === socket.id || role === "coadmin")) {
+      return reply?.({ ok: false, error: "نوشتن روی عکس فقط برای لیدر و کمک‌مدیرهای روم مجاز است." });
+    }
+    const imageId = String(payload.imageId || "");
+    const annotations = payload.annotations;
+    const image = room.media?.images?.find(item => item.id === imageId);
+    if (!image || !Array.isArray(annotations) || annotations.length > 500) {
+      return reply?.({ ok: false, error: "اطلاعات نوشته‌های تصویر معتبر نیست." });
+    }
+    let encoded = "";
+    try { encoded = JSON.stringify(annotations); } catch {}
+    if (!encoded || encoded.length > 220000) {
+      return reply?.({ ok: false, error: "حجم نوشته‌های روی تصویر بیش از حد مجاز است." });
+    }
+    image.annotations = annotations;
+    io.to(code).emit("media-annotations", { imageId, annotations });
+    reply?.({ ok: true });
+  });
+
+  socket.on("music-select-track", (payload = {}, reply) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.leaderId !== socket.id) return reply?.({ ok: false, error: "انتخاب آهنگ برای پخش فقط دست لیدر است." });
+    const track = room.media?.tracks?.find(item => item.id === String(payload.trackId || ""));
+    if (!track) return reply?.({ ok: false, error: "این آهنگ در فهرست روم پیدا نشد." });
+    room.music = { ...track, playing: false, position: 0, volume: room.music?.volume ?? 0.7, updatedAt: Date.now() };
+    io.to(code).emit("music-loaded", room.music);
+    sendRoomState(code);
+    reply?.({ ok: true });
+  });
+
   socket.on("music-control", state => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
@@ -1117,13 +1170,17 @@ app.post("/api/music/:code", (req, res) => {
     const extension = path.extname(req.file.originalname).toLowerCase();
     const trackName = path.basename(req.file.originalname, extension).slice(0, 80) || "آهنگ اتاق";
 
-    if (currentRoom.music?.url) {
-      fs.unlink(path.join(uploadDir, path.basename(currentRoom.music.url)), () => {});
-    }
-
-    currentRoom.music = {
+    currentRoom.media ||= { images: [], tracks: [] };
+    const track = {
+      id: crypto.randomBytes(10).toString("hex"),
       name: trackName,
       url: `/uploads/${req.file.filename}`,
+      uploadedBy: currentRoom.members.get(socketId)?.name || "عضو روم",
+      uploadedAt: Date.now()
+    };
+    currentRoom.media.tracks.push(track);
+    currentRoom.music = {
+      ...track,
       playing: false,
       position: 0,
       volume: currentRoom.music?.volume ?? 0.7,
@@ -1136,6 +1193,40 @@ app.post("/api/music/:code", (req, res) => {
   });
 });
 
+
+app.post("/api/images/:code", (req, res) => {
+  const code = String(req.params.code || "").toUpperCase();
+  const room = rooms.get(code);
+  const socketId = String(req.headers["x-socket-id"] || "");
+  const uploadToken = String(req.headers["x-upload-token"] || "");
+  const uploader = io.sockets.sockets.get(socketId);
+  if (!room || !uploader || uploader.data.roomCode !== code ||
+      !room.members.has(socketId) || !uploadToken || uploader.data.uploadToken !== uploadToken) {
+    return res.status(403).json({ error: "فقط اعضای حاضر در روم می‌توانند عکس آپلود کنند." });
+  }
+  imageUpload.single("image")(req, res, err => {
+    if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "حجم عکس باید حداکثر ۱۰ مگابایت باشد." : (err.message || "آپلود عکس انجام نشد.") });
+    const activeRoom = rooms.get(code);
+    const activeUploader = io.sockets.sockets.get(socketId);
+    if (!activeRoom || !activeRoom.members.has(socketId) || activeUploader?.data.uploadToken !== uploadToken || !req.file) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(403).json({ error: "اجازه آپلود منقضی شده است." });
+    }
+    activeRoom.media ||= { images: [], tracks: [] };
+    const image = {
+      id: crypto.randomBytes(10).toString("hex"),
+      name: path.basename(req.file.originalname, path.extname(req.file.originalname)).slice(0, 80) || "تصویر روم",
+      url: `/uploads/${req.file.filename}`,
+      uploadedBy: activeRoom.members.get(socketId)?.name || "عضو روم",
+      uploadedAt: Date.now(),
+      annotations: []
+    };
+    activeRoom.media.images.push(image);
+    io.to(code).emit("room-media-updated", activeRoom.media);
+    sendRoomState(code);
+    res.json({ ok: true, image });
+  });
+});
 
 // Community suggestions use Fikaro as the durable store, with an in-memory
 // fallback so the community page remains usable during a temporary DB outage.
