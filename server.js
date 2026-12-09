@@ -604,6 +604,13 @@ function finishGameRound(room) {
 const rooms = new Map();
 const suggestionRateLimits = new Map();
 
+const classroomRooms = new Map();
+function makeClassCode(){const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let code;do{code=[...crypto.randomBytes(5)].map(b=>alphabet[b%alphabet.length]).join("");}while(classroomRooms.has(code));return code;}
+function classroomSnapshot(room,socketId){return {code:room.code,title:room.title,locked:room.locked,isTeacher:room.teacherId===socketId,selfId:socketId,members:[...room.members.values()].map(m=>({id:m.id,name:m.name,role:m.role})),strokes:room.strokes,messages:room.messages};}
+function emitClassroomState(room){for(const id of room.members.keys()){const target=io.sockets.sockets.get(id);if(target)target.emit("classroom-state",classroomSnapshot(room,id));}}
+function leaveClassroom(socket){const code=socket.data.classroomCode;if(!code)return;const room=classroomRooms.get(code);socket.data.classroomCode=null;if(!room)return;room.members.delete(socket.id);if(room.teacherId===socket.id){for(const id of room.members.keys())io.to(id).emit("classroom-removed");classroomRooms.delete(code);return;}if(!room.members.size)classroomRooms.delete(code);else emitClassroomState(room);}
+
+
 function makeCode() {
   // Avoid confusing characters such as 0/O and 1/I.
   const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -790,6 +797,52 @@ io.on("connection", socket => {
   socket.data.accountProfile = accountSession?.profile || null;
   socket.data.accountIsAdmin = isAccountAdmin(accountSession);
   socket.data.rateLimits = {};
+
+
+  socket.on("classroom-create",(payload={},reply)=>{
+    if(!allowEvent(socket,"classroom-create",3,60000))return reply?.({ok:false,error:"کمی صبر کن و دوباره تلاش کن."});
+    leaveClassroom(socket);
+    const code=makeClassCode(),title=String(payload.title||"کلاس بدون نام").replace(/[\\u0000-\\u001f\\u007f]/g,"").trim().slice(0,60)||"کلاس بدون نام";
+    const room={code,title,teacherId:socket.id,locked:false,members:new Map([[socket.id,{id:socket.id,name:"معلم",role:"teacher"}]]),strokes:[],messages:[]};
+    classroomRooms.set(code,room);socket.data.classroomCode=code;
+    reply?.({ok:true,code,state:classroomSnapshot(room,socket.id)});
+  });
+  socket.on("classroom-join",(payload={},reply)=>{
+    if(!allowEvent(socket,"classroom-join",8,60000))return reply?.({ok:false,error:"تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن."});
+    const code=String(payload.code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5),name=sanitizeDisplayName(payload.name);
+    const room=classroomRooms.get(code);
+    if(!room)return reply?.({ok:false,error:"کلاس با این کد پیدا نشد."});
+    if(room.locked)return reply?.({ok:false,error:"ورود به این کلاس فعلاً توسط معلم بسته شده است."});
+    if(!name)return reply?.({ok:false,error:"نام دانش‌آموز را وارد کن."});
+    if(room.members.size>=45)return reply?.({ok:false,error:"ظرفیت این کلاس تکمیل شده است."});
+    leaveClassroom(socket);
+    room.members.set(socket.id,{id:socket.id,name,role:"student"});socket.data.classroomCode=code;
+    socket.join("classroom:"+code);reply?.({ok:true,state:classroomSnapshot(room,socket.id)});emitClassroomState(room);
+  });
+  socket.on("classroom-chat",(payload={},reply)=>{
+    const room=classroomRooms.get(String(payload.code||""));if(!room||socket.data.classroomCode!==room.code||!room.members.has(socket.id))return reply?.({ok:false,error:"ابتدا وارد کلاس شو."});
+    if(!allowEvent(socket,"classroom-chat",8,10000))return reply?.({ok:false,error:"برای ارسال پیام کمی صبر کن."});
+    const text=String(payload.text||"").replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g,"").trim().slice(0,500);if(!text)return reply?.({ok:false,error:"پیام خالی است."});
+    const message={name:room.members.get(socket.id).name,text,at:Date.now()};room.messages.push(message);if(room.messages.length>100)room.messages.shift();
+    io.to("classroom:"+room.code).emit("classroom-chat",message);reply?.({ok:true});
+  });
+  socket.on("classroom-board",(payload={},reply)=>{
+    const room=classroomRooms.get(String(payload.code||""));if(!room||socket.data.classroomCode!==room.code||room.teacherId!==socket.id)return reply?.({ok:false,error:"فقط معلم می‌تواند تخته را تغییر دهد."});
+    if(!Array.isArray(payload.strokes)||payload.strokes.length>300)return reply?.({ok:false,error:"اطلاعات تخته معتبر نیست."});
+    const strokes=payload.strokes.slice(-300).map(s=>({erase:!!s.erase,points:Array.isArray(s.points)?s.points.slice(0,2500).map(p=>({x:Math.max(0,Math.min(1,Number(p.x)||0)),y:Math.max(0,Math.min(1,Number(p.y)||0))})):[]})).filter(s=>s.points.length);
+    room.strokes=strokes;io.to("classroom:"+room.code).emit("classroom-board",{code:room.code,strokes});reply?.({ok:true});
+  });
+  socket.on("classroom-lock",(payload={},reply)=>{
+    const room=classroomRooms.get(String(payload.code||""));if(!room||room.teacherId!==socket.id)return reply?.({ok:false,error:"این کنترل فقط برای معلم است."});
+    room.locked=!room.locked;emitClassroomState(room);reply?.({ok:true});
+  });
+  socket.on("classroom-remove",(payload={},reply)=>{
+    const room=classroomRooms.get(String(payload.code||"")),target=String(payload.targetId||"");
+    if(!room||room.teacherId!==socket.id||target===socket.id||!room.members.has(target))return reply?.({ok:false,error:"امکان اخراج این عضو وجود ندارد."});
+    const targetSocket=io.sockets.sockets.get(target);if(targetSocket){targetSocket.emit("classroom-removed");targetSocket.data.classroomCode=null;targetSocket.leave("classroom:"+room.code);}
+    room.members.delete(target);emitClassroomState(room);reply?.({ok:true});
+  });
+  socket.on("classroom-leave",()=>leaveClassroom(socket));
 
   socket.on("create-room", (payload = {}, reply) => {
     if (!allowEvent(socket, "room", 4, 60000)) {
@@ -1131,6 +1184,7 @@ io.on("connection", socket => {
   });
 
   socket.on("disconnect", () => {
+    leaveClassroom(socket);
     for (const room of rooms.values()) room.requests?.delete(socket.id);
     leaveCurrent(socket);
   });
