@@ -69,9 +69,38 @@
     $m("annotationColor").disabled=!canAnnotate; $m("annotationWidth").disabled=!canAnnotate;
     ["undoAnnotation","redoAnnotation","clearAnnotations"].forEach(id=>{$m(id).disabled=!canAnnotate;});
     $m("annotationZoom").disabled=false;
-    baseImage.onload=()=>{ const maxW=Math.max(300,viewer.clientWidth-40),maxH=Math.max(220,viewer.clientHeight-190); const ratio=Math.min(maxW/baseImage.naturalWidth,maxH/baseImage.naturalHeight,1); canvas.width=baseImage.naturalWidth;canvas.height=baseImage.naturalHeight;canvas.style.width=Math.round(canvas.width*ratio)+"px";canvas.style.height=Math.round(canvas.height*ratio)+"px";redraw(); };
+    baseImage.onload=fitViewerImage;
     baseImage.src=item.url;
   }
+  function fitViewerImage(){
+    if(!baseImage?.naturalWidth||!canvas)return;
+    const maxW=Math.max(240,viewer.clientWidth-36),maxH=Math.max(180,viewer.clientHeight-190);
+    const ratio=Math.min(maxW/baseImage.naturalWidth,maxH/baseImage.naturalHeight,1);
+    canvas.width=baseImage.naturalWidth;canvas.height=baseImage.naturalHeight;
+    canvas.style.width=Math.round(canvas.width*ratio)+"px";
+    canvas.style.height=Math.round(canvas.height*ratio)+"px";
+    redraw();
+  }
+  async function toggleImageFullscreen(){
+    try{
+      if(document.fullscreenElement===viewer){await document.exitFullscreen();}
+      else if(viewer.requestFullscreen){await viewer.requestFullscreen();}
+      else{viewer.classList.toggle("is-fullscreen");}
+    }catch(error){viewer.classList.toggle("is-fullscreen");}
+    const active=document.fullscreenElement===viewer||viewer.classList.contains("is-fullscreen");
+    $m("fullscreenImageViewer").setAttribute("aria-pressed",String(active));
+    $m("fullscreenImageViewer").textContent=active?"⤢ خروج از تمام‌صفحه":"⛶ تمام‌صفحه";
+    requestAnimationFrame(fitViewerImage);
+  }
+  $m("fullscreenImageViewer")?.addEventListener("click",toggleImageFullscreen);
+  document.addEventListener("fullscreenchange",()=>{
+    if(document.fullscreenElement!==viewer)viewer.classList.remove("is-fullscreen");
+    const active=document.fullscreenElement===viewer||viewer.classList.contains("is-fullscreen");
+    $m("fullscreenImageViewer")?.setAttribute("aria-pressed",String(active));
+    if($m("fullscreenImageViewer"))$m("fullscreenImageViewer").textContent=active?"⤢ خروج از تمام‌صفحه":"⛶ تمام‌صفحه";
+    requestAnimationFrame(fitViewerImage);
+  });
+  window.addEventListener("resize",()=>{if(activeImageId)fitViewerImage();});
   function redraw(){
     if(!ctx||!baseImage.complete||!canvas.width)return;
     ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -111,5 +140,5 @@
   $m("clearAnnotations")?.addEventListener("click",()=>{if(!canAnnotate||!confirm("همه نوشته‌های این عکس برای تمام اعضا پاک شود؟"))return;undoStack.push(annotations.slice());redoStack=[];annotations=[];redraw();saveMarks();});
   $m("annotationZoom")?.addEventListener("input",event=>{const scale=Number(event.target.value)/100;baseImage.style.transform="scale("+scale+")";canvas.style.transform="translate(-50%,-50%) scale("+scale+")";});
   $m("imageTools")?.addEventListener("click",event=>{const btn=event.target.closest("[data-tool]");if(!btn)return;activeTool=btn.dataset.tool;$m("imageTools").querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b===btn));});
-  $m("closeImageViewer")?.addEventListener("click",()=>{viewer.classList.add("hidden");activeImageId=null;});
+  $m("closeImageViewer")?.addEventListener("click",async()=>{if(document.fullscreenElement===viewer){try{await document.exitFullscreen();}catch{}}viewer.classList.remove("is-fullscreen");viewer.classList.add("hidden");activeImageId=null;});
 })();
