@@ -802,7 +802,7 @@ io.on("connection", socket => {
   socket.on("classroom-create",(payload={},reply)=>{
     if(!allowEvent(socket,"classroom-create",3,60000))return reply?.({ok:false,error:"کمی صبر کن و دوباره تلاش کن."});
     leaveClassroom(socket);
-    const code=makeClassCode(),title=String(payload.title||"کلاس بدون نام").replace(/[\\u0000-\\u001f\\u007f]/g,"").trim().slice(0,60)||"کلاس بدون نام";
+    const code=makeClassCode(),title=String(payload.title||"کلاس بدون نام").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,60)||"کلاس بدون نام";
     const room={code,title,teacherId:socket.id,locked:false,members:new Map([[socket.id,{id:socket.id,name:"معلم",role:"teacher"}]]),strokes:[],messages:[]};
     classroomRooms.set(code,room);socket.data.classroomCode=code;socket.join("classroom:"+code);
     reply?.({ok:true,code,state:classroomSnapshot(room,socket.id)});
@@ -821,7 +821,7 @@ io.on("connection", socket => {
   socket.on("classroom-chat",(payload={},reply)=>{
     const room=classroomRooms.get(String(payload.code||""));if(!room||socket.data.classroomCode!==room.code||!room.members.has(socket.id))return reply?.({ok:false,error:"ابتدا وارد کلاس شو."});
     if(!allowEvent(socket,"classroom-chat",8,10000))return reply?.({ok:false,error:"برای ارسال پیام کمی صبر کن."});
-    const text=String(payload.text||"").replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g,"").trim().slice(0,500);if(!text)return reply?.({ok:false,error:"پیام خالی است."});
+    const text=String(payload.text||"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,500);if(!text)return reply?.({ok:false,error:"پیام خالی است."});
     const message={name:room.members.get(socket.id).name,text,at:Date.now()};room.messages.push(message);if(room.messages.length>100)room.messages.shift();
     io.to("classroom:"+room.code).emit("classroom-chat",message);reply?.({ok:true});
   });
