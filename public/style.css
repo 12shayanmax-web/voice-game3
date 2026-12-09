@@ -1885,3 +1885,5 @@ button.secondary,.secondary { color:#e7f2e8; border:1px solid rgba(190,225,203,.
 @media(max-width:850px){.classroom-home-banner{flex-direction:column;align-items:stretch;min-height:0}.classroom-banner-button{width:100%}.classroom-main-grid{grid-template-columns:1fr}.classroom-entry-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.classroom-home-banner{padding:20px;border-radius:20px}.classroom-banner-copy p{font-size:12px}.classroom-banner-points{display:grid;gap:6px}.classroom-entry-card,.classroom-panel,.classroom-board-panel{padding:15px}.classroom-board-wrap{height:48vh;min-height:260px}.classroom-room-head{align-items:flex-start}.classroom-room-head>button{width:100%}.classroom-chat-form{flex-direction:column}.classroom-chat-form button{min-height:42px}}
 @media(prefers-reduced-motion:reduce){.classroom-home-banner,.classroom-entry-card{scroll-behavior:auto;transition:none!important}}
+
+.classroom-head-actions{display:flex;gap:8px;flex-wrap:wrap}.classroom-head-actions button{min-height:40px;padding:0 13px;font-size:11px}@media(max-width:480px){.classroom-head-actions{width:100%}.classroom-head-actions button{flex:1}}
