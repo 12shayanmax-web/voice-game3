@@ -60,11 +60,15 @@
   function openImage(id) {
     const item = mediaState.images.find(image => image.id === id); if(!item) return;
     activeImageId=id; annotations=Array.isArray(item.annotations)?item.annotations:[]; redoStack=[];
-    canAnnotate=isAllowed(); $m("annotationPermission").textContent=canAnnotate?"قلم و ابزارها برای تو فعال هستند. تغییرات برای همه اعضا همگام می‌شود.":"حالت مشاهده؛ فقط لیدر و کمک‌مدیر می‌توانند بنویسند.";
+    canAnnotate=isAllowed(); undoStack=[]; redoStack=[];
+    $m("annotationPermission").textContent=canAnnotate?"قلم و ابزارها برای تو فعال هستند. تغییرات برای همه اعضا همگام می‌شود.":"حالت مشاهده؛ فقط لیدر و کمک‌مدیر می‌توانند بنویسند.";
     $m("imageViewerTitle").textContent=item.name; viewer.classList.remove("hidden");
-    $m("annotationZoom").value="100"; baseImage.style.transform="scale(1)"; canvas.style.transform="scale(1)";
+    $m("annotationZoom").value="100"; baseImage.style.transform="scale(1)"; canvas.style.transform="translate(-50%,-50%) scale(1)";
     canvas.classList.toggle("readonly",!canAnnotate);
-    $m("imageTools").querySelectorAll("button,input").forEach(control=>{ if(control.id!=="closeImageViewer") control.disabled=!canAnnotate; });
+    $m("imageTools").querySelectorAll("[data-tool]").forEach(control=>{ control.disabled=!canAnnotate && control.dataset.tool!=="pan"; });
+    $m("annotationColor").disabled=!canAnnotate; $m("annotationWidth").disabled=!canAnnotate;
+    ["undoAnnotation","redoAnnotation","clearAnnotations"].forEach(id=>{$m(id).disabled=!canAnnotate;});
+    $m("annotationZoom").disabled=false;
     baseImage.onload=()=>{ const maxW=Math.max(300,viewer.clientWidth-40),maxH=Math.max(220,viewer.clientHeight-190); const ratio=Math.min(maxW/baseImage.naturalWidth,maxH/baseImage.naturalHeight,1); canvas.width=baseImage.naturalWidth;canvas.height=baseImage.naturalHeight;canvas.style.width=Math.round(canvas.width*ratio)+"px";canvas.style.height=Math.round(canvas.height*ratio)+"px";redraw(); };
     baseImage.src=item.url;
   }
@@ -90,7 +94,9 @@
   $m("imageTools")?.addEventListener("click",event=>{const btn=event.target.closest("[data-tool]");if(!btn)return;activeTool=btn.dataset.tool;$m("imageTools").querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b===btn));});
   function pointFromEvent(event){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(event.clientY-r.top)/r.height))};}
   canvas?.addEventListener("pointerdown",event=>{
-    if(!canAnnotate||!activeImageId)return;const p=pointFromEvent(event);
+    if(!activeImageId)return;
+    if(activeTool==="pan"){panStart={x:event.clientX,y:event.clientY,left:canvas.parentElement.scrollLeft,top:canvas.parentElement.scrollTop};return;}
+    if(!canAnnotate)return;const p=pointFromEvent(event);
     if(activeTool==="text"){const value=prompt("متن موردنظر را بنویس:");if(value?.trim()){undoStack.push(annotations.slice());redoStack=[];annotations.push({type:"text",x:p.x,y:p.y,text:value.trim().slice(0,160),color:$m("annotationColor").value,size:Math.max(14,Number($m("annotationWidth").value)*5)});redraw();saveMarks();}return;}
     if(activeTool==="pan"){panStart={x:event.clientX,y:event.clientY,left:canvas.parentElement.scrollLeft,top:canvas.parentElement.scrollTop};return;}
     drawing=true;lastPoint=p;canvas.setPointerCapture(event.pointerId);undoStack.push(annotations.slice());redoStack=[];annotations.push({type:activeTool,color:$m("annotationColor").value,width:Number($m("annotationWidth").value),points:[p]});redraw();
@@ -103,7 +109,7 @@
   $m("undoAnnotation")?.addEventListener("click",()=>{if(!canAnnotate||!undoStack.length)return;redoStack.push(annotations.slice());annotations=undoStack.pop();redraw();saveMarks();});
   $m("redoAnnotation")?.addEventListener("click",()=>{if(!canAnnotate||!redoStack.length)return;undoStack.push(annotations.slice());annotations=redoStack.pop();redraw();saveMarks();});
   $m("clearAnnotations")?.addEventListener("click",()=>{if(!canAnnotate||!confirm("همه نوشته‌های این عکس برای تمام اعضا پاک شود؟"))return;undoStack.push(annotations.slice());redoStack=[];annotations=[];redraw();saveMarks();});
-  $m("annotationZoom")?.addEventListener("input",event=>{const scale=Number(event.target.value)/100;baseImage.style.transform="scale("+scale+")";canvas.style.transform="scale("+scale+")";});
+  $m("annotationZoom")?.addEventListener("input",event=>{const scale=Number(event.target.value)/100;baseImage.style.transform="scale("+scale+")";canvas.style.transform="translate(-50%,-50%) scale("+scale+")";});
   $m("imageTools")?.addEventListener("click",event=>{const btn=event.target.closest("[data-tool]");if(!btn)return;activeTool=btn.dataset.tool;$m("imageTools").querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b===btn));});
   $m("closeImageViewer")?.addEventListener("click",()=>{viewer.classList.add("hidden");activeImageId=null;});
 })();
