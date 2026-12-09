@@ -1733,7 +1733,7 @@ button.secondary,.secondary { color:#e7f2e8; border:1px solid rgba(190,225,203,.
 .app-navigation {
   position:fixed; z-index:30; left:50%; bottom:18px; transform:translateX(-50%);
   width:min(510px,calc(100% - 28px)); min-height:76px; padding:8px;
-  display:grid; grid-template-columns:repeat(4,1fr); gap:5px;
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px;
   border:1px solid rgba(208,245,215,.17); border-radius:23px;
   background:rgba(10,19,14,.91); backdrop-filter:blur(22px);
   box-shadow:0 18px 60px rgba(0,0,0,.48);
