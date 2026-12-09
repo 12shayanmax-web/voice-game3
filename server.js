@@ -608,7 +608,7 @@ const classroomRooms = new Map();
 function makeClassCode(){const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let code;do{code=[...crypto.randomBytes(5)].map(b=>alphabet[b%alphabet.length]).join("");}while(classroomRooms.has(code));return code;}
 function classroomSnapshot(room,socketId){return {code:room.code,title:room.title,locked:room.locked,isTeacher:room.teacherId===socketId,selfId:socketId,members:[...room.members.values()].map(m=>({id:m.id,name:m.name,role:m.role})),strokes:room.strokes,messages:room.messages};}
 function emitClassroomState(room){for(const id of room.members.keys()){const target=io.sockets.sockets.get(id);if(target)target.emit("classroom-state",classroomSnapshot(room,id));}}
-function leaveClassroom(socket){const code=socket.data.classroomCode;if(!code)return;const room=classroomRooms.get(code);socket.data.classroomCode=null;if(!room)return;room.members.delete(socket.id);if(room.teacherId===socket.id){for(const id of room.members.keys())io.to(id).emit("classroom-removed");classroomRooms.delete(code);return;}if(!room.members.size)classroomRooms.delete(code);else emitClassroomState(room);}
+function leaveClassroom(socket){const code=socket.data.classroomCode;if(!code)return;const room=classroomRooms.get(code);socket.data.classroomCode=null;if(!room)return;room.members.delete(socket.id);socket.leave("classroom:"+code);if(room.teacherId===socket.id){for(const id of room.members.keys())io.to(id).emit("classroom-removed");classroomRooms.delete(code);return;}if(!room.members.size)classroomRooms.delete(code);else emitClassroomState(room);}
 
 
 function makeCode() {
@@ -804,7 +804,7 @@ io.on("connection", socket => {
     leaveClassroom(socket);
     const code=makeClassCode(),title=String(payload.title||"کلاس بدون نام").replace(/[\\u0000-\\u001f\\u007f]/g,"").trim().slice(0,60)||"کلاس بدون نام";
     const room={code,title,teacherId:socket.id,locked:false,members:new Map([[socket.id,{id:socket.id,name:"معلم",role:"teacher"}]]),strokes:[],messages:[]};
-    classroomRooms.set(code,room);socket.data.classroomCode=code;
+    classroomRooms.set(code,room);socket.data.classroomCode=code;socket.join("classroom:"+code);
     reply?.({ok:true,code,state:classroomSnapshot(room,socket.id)});
   });
   socket.on("classroom-join",(payload={},reply)=>{
@@ -816,8 +816,7 @@ io.on("connection", socket => {
     if(!name)return reply?.({ok:false,error:"نام دانش‌آموز را وارد کن."});
     if(room.members.size>=45)return reply?.({ok:false,error:"ظرفیت این کلاس تکمیل شده است."});
     leaveClassroom(socket);
-    room.members.set(socket.id,{id:socket.id,name,role:"student"});socket.data.classroomCode=code;
-    socket.join("classroom:"+code);reply?.({ok:true,state:classroomSnapshot(room,socket.id)});emitClassroomState(room);
+    room.members.set(socket.id,{id:socket.id,name,role:"student"});socket.data.classroomCode=code;socket.join("classroom:"+code);reply?.({ok:true,state:classroomSnapshot(room,socket.id)});emitClassroomState(room);
   });
   socket.on("classroom-chat",(payload={},reply)=>{
     const room=classroomRooms.get(String(payload.code||""));if(!room||socket.data.classroomCode!==room.code||!room.members.has(socket.id))return reply?.({ok:false,error:"ابتدا وارد کلاس شو."});
