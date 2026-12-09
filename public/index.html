@@ -287,9 +287,15 @@
               <button type="button" data-tool="eraser" class="secondary">پاک‌کن</button>
               <button type="button" data-tool="text" class="secondary">متن</button>
               <button type="button" data-tool="arrow" class="secondary">فلش</button>
+              <button type="button" data-tool="line" class="secondary">خط</button>
+              <button type="button" data-tool="rect" class="secondary">مستطیل</button>
+              <button type="button" data-tool="circle" class="secondary">دایره</button>
+              <button type="button" data-tool="pan" class="secondary">جابجایی</button>
               <input id="annotationColor" type="color" value="#ff3333" aria-label="رنگ قلم">
               <input id="annotationWidth" type="range" min="2" max="24" value="5" aria-label="ضخامت قلم">
               <button id="undoAnnotation" class="secondary" type="button">↶ بازگشت</button>
+              <button id="redoAnnotation" class="secondary" type="button">↷ تکرار</button>
+              <label class="zoom-label">بزرگ‌نمایی <input id="annotationZoom" type="range" min="50" max="250" value="100"></label>
               <button id="clearAnnotations" class="secondary" type="button">پاک‌کردن نوشته‌ها</button>
             </div>
             <p id="annotationPermission" class="annotation-permission"></p>
