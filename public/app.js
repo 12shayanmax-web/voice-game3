@@ -123,6 +123,7 @@ function setupAppNavigation() {
     if (page === "profile") $("profileGuestPrompt")?.classList.toggle("hidden", !!currentAccount);
     window.scrollTo({ top: 0, behavior: "auto" });
   };
+  homePage.addEventListener("click", event => { const button = event.target.closest("[data-go-page]"); if (button) window.showVoiceGamePage(button.dataset.goPage); });
   nav.addEventListener("click", event => {
     const button = event.target.closest("[data-go-page]");
     if (button) window.showVoiceGamePage(button.dataset.goPage);
