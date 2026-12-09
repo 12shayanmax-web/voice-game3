@@ -1176,10 +1176,10 @@ async function startRoom(action) {
   if (joining) return;
   showError("homeError", "");
 
-  if (!currentAccount) {
-    showError("homeError", "برای ساخت یا ورود به روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو.");
+  if (action === "create" && !currentAccount) {
+    showError("homeError", "برای ساخت روم، ابتدا ثبت‌نام کن یا وارد حساب کاربری‌ات شو.");
     window.showVoiceGamePage?.("auth");
-    $("accountError").textContent = "برای ادامه، وارد حساب شو یا ثبت‌نام کن.";
+    $("accountError").textContent = "برای ساخت روم، وارد حساب شو یا ثبت‌نام کن.";
     $("accountEmail").focus({ preventScroll: true });
     return;
   }
