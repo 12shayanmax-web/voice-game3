@@ -251,9 +251,13 @@
               <label class="volume-label">صدای شخصی <input id="personalVolume" type="range" min="0" max="100" value="100"></label>
               <label class="volume-label">صدای مشترک <input id="sharedVolume" type="range" min="0" max="100" value="70"></label>
             </div>
+            <div class="leader-tools music-upload-tools">
+              <label class="upload-btn">＋ آپلود آهنگ MP3<input id="musicFile" type="file" accept=".mp3,audio/mpeg"></label>
+              <span>همه اعضا می‌توانند آهنگ بفرستند • حداکثر ۲۰ مگابایت</span>
+              <progress id="uploadProgress" class="upload-progress hidden" max="100" value="0"></progress>
+              <small id="uploadProgressText" class="upload-progress-text" aria-live="polite"></small>
+            </div>
             <div id="leaderMusicTools" class="leader-tools hidden">
-              <label class="upload-btn">＋ انتخاب آهنگ MP3<input id="musicFile" type="file" accept=".mp3,audio/mpeg"></label>
-              <span>اعضا می‌توانند آهنگ بفرستند؛ پخش دست لیدر است • حداکثر ۲۰ مگابایت</span><progress id="uploadProgress" class="upload-progress hidden" max="100" value="0"></progress><small id="uploadProgressText" class="upload-progress-text" aria-live="polite"></small>
               <div class="leader-video-setting">
                 <b>مدیریت روم</b>
                 <button id="toggleRoomVideoBtn" class="secondary" type="button">غیرفعال‌کردن تصویر اعضا</button>
@@ -263,6 +267,34 @@
             <p id="musicError" class="error" role="alert"></p>
           </section>
 
+
+          <section class="media-library-panel" aria-label="گالری عکس و موسیقی">
+            <div class="panel-title"><span><span class="title-mark"></span> فایل‌های روم</span><span class="media-count" id="mediaCount">۰ فایل</span></div>
+            <div class="media-library-actions">
+              <label class="upload-btn">＋ آپلود عکس<input id="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+              <button id="showImagesBtn" class="secondary" type="button">🖼️ همه عکس‌ها</button>
+              <button id="showTracksBtn" class="secondary" type="button">🎵 همه آهنگ‌ها</button>
+            </div>
+            <progress id="imageUploadProgress" class="upload-progress hidden" max="100" value="0"></progress>
+            <small id="imageUploadStatus" class="upload-progress-text" aria-live="polite"></small>
+            <div id="mediaLibraryList" class="media-library-list"><p class="media-empty">هنوز فایلی در این روم آپلود نشده است.</p></div>
+          </section>
+          <div id="imageViewer" class="image-viewer hidden" role="dialog" aria-modal="true" aria-label="نمایش و نوشتن روی عکس">
+            <div class="image-viewer-head"><b id="imageViewerTitle">نمایش عکس</b><button id="closeImageViewer" class="secondary" type="button">بستن ×</button></div>
+            <div class="image-tools" id="imageTools">
+              <button type="button" data-tool="pen" class="secondary active">✎ قلم</button>
+              <button type="button" data-tool="highlighter" class="secondary">هایلایتر</button>
+              <button type="button" data-tool="eraser" class="secondary">پاک‌کن</button>
+              <button type="button" data-tool="text" class="secondary">متن</button>
+              <button type="button" data-tool="arrow" class="secondary">فلش</button>
+              <input id="annotationColor" type="color" value="#ff3333" aria-label="رنگ قلم">
+              <input id="annotationWidth" type="range" min="2" max="24" value="5" aria-label="ضخامت قلم">
+              <button id="undoAnnotation" class="secondary" type="button">↶ بازگشت</button>
+              <button id="clearAnnotations" class="secondary" type="button">پاک‌کردن نوشته‌ها</button>
+            </div>
+            <p id="annotationPermission" class="annotation-permission"></p>
+            <div class="image-canvas-wrap"><img id="annotationBaseImage" alt="تصویر انتخاب‌شده"><canvas id="annotationCanvas"></canvas></div>
+          </div>
           <section id="roomGamePanel" class="room-game-panel hidden" aria-label="بازی اسم و فامیل">
             <div class="game-panel-heading">
               <div><span class="eyebrow">PLAY TOGETHER</span><h3>اسم‌وفامیل روم</h3><p>همه با هم بازی می‌کنید؛ نتیجه‌ها برای تمام اعضا یکسان نمایش داده می‌شود.</p></div>
@@ -317,5 +349,6 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/app.js?v=20261208-2"></script>
   <script src="/game.js?v=20261208-2"></script>
+  <script src="/media.js?v=20261209-1"></script>
 </body>
 </html>
